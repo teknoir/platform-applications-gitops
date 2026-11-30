@@ -42,8 +42,10 @@ tests:
       - equal: {path: roleRef.name, value: teknoirbot-controller}
       - equal: {path: subjects, value: [{kind: ServiceAccount, name: teknoirbot-controller, namespace: teknoir-system}]}
 
-  - it: renders the leader-election Role and binding by default
+  - it: renders the leader-election Role and binding when leaderElection is true
     template: templates/leader-election-role.yaml
+    set:
+      leaderElection: true
     asserts:
       - hasDocuments: {count: 2}
       - equal:
@@ -63,10 +65,8 @@ tests:
       - equal: {path: 'rules[1].resourceNames', value: [teknoirbot-controller.teknoir.org]}
         documentIndex: 0
 
-  - it: renders no leader-election Role when leaderElection is false
+  - it: renders no leader-election Role by default
     template: templates/leader-election-role.yaml
-    set:
-      leaderElection: false
     asserts:
       - hasDocuments: {count: 0}
 
@@ -87,19 +87,21 @@ tests:
       - equal: {path: 'spec.template.metadata.annotations["kubectl.kubernetes.io/default-container"]', value: manager}
       - equal: {path: spec.template.spec.terminationGracePeriodSeconds, value: 10}
 
-  - it: passes --leader-elect by default
+  - it: passes --leader-elect and rolls out normally when leaderElection is true
     template: templates/deployment.yaml
+    set:
+      leaderElection: true
     asserts:
+      - notExists: {path: spec.strategy}
       - equal:
           path: spec.template.spec.containers[0].args
           value: ["--health-probe-bind-address=:8081", "--metrics-bind-address=:8080", "--leader-elect"]
       - equal: {path: 'spec.template.spec.containers[0].command', value: [/manager]}
 
-  - it: leaves out --leader-elect when leaderElection is false
+  - it: leaves out --leader-elect and rolls out with Recreate by default
     template: templates/deployment.yaml
-    set:
-      leaderElection: false
     asserts:
+      - equal: {path: spec.strategy, value: {type: Recreate}}
       - equal:
           path: spec.template.spec.containers[0].args
           value: ["--health-probe-bind-address=:8081", "--metrics-bind-address=:8080"]

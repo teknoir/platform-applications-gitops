@@ -1,0 +1,39 @@
+suite: device-controller leader election
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+values:
+  - ../../../pins/device-controller.yaml
+release:
+  namespace: teknoir-system
+tests:
+  - it: runs without leader election and rolls out with Recreate by default
+    template: templates/deployment.yaml
+    asserts:
+      - notContains: {path: 'spec.template.spec.containers[0].args', content: --leader-elect}
+      - contains: {path: 'spec.template.spec.containers[0].args', content: --health-probe-bind-address=:8081}
+      - equal: {path: spec.strategy, value: {type: Recreate}}
+      - equal: {path: spec.replicas, value: 1}
+
+  - it: passes --leader-elect and rolls out normally when leaderElection is true
+    set:
+      leaderElection: true
+    template: templates/deployment.yaml
+    asserts:
+      - contains: {path: 'spec.template.spec.containers[0].args', content: --leader-elect}
+      - notExists: {path: spec.strategy}
+
+  - it: refuses more than one replica without leader election
+    set:
+      replicaCount: 2
+    template: templates/deployment.yaml
+    asserts:
+      - failedTemplate: {errorMessage: "device-controller: replicaCount > 1 needs leaderElection: true"}
+
+  - it: allows more than one replica with leader election
+    set:
+      replicaCount: 2
+      leaderElection: true
+    template: templates/deployment.yaml
+    asserts:
+      - equal: {path: spec.replicas, value: 2}
