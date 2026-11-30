@@ -1575,6 +1575,20 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: TURN_BROWSER_TTL, value: 1h}
 
+  - it: derives the browser TURN url from the domain and turn.browser.port when urls is empty
+    template: templates/hub.yaml
+    set:
+      domain: example.org
+      turn.browser.enabled: true
+      turn.browser.port: 3480
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.example.org:3480?transport=udp"}
+
   - it: joins several browser TURN urls with a comma and takes the TTL from turn.browser.ttl
     template: templates/hub.yaml
     set:

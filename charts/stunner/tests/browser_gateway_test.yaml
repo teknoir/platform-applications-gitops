@@ -43,6 +43,61 @@ tests:
           namespace: stunner-system
           any: true
 
+  - it: keeps the device route wg-hub on teknoir-turn and the hub pods only when the browser gateway is on
+    template: templates/gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: UDPRoute
+    asserts:
+      - equal:
+          path: spec
+          value:
+            parentRefs:
+              - name: teknoir-turn
+            rules:
+              - backendRefs:
+                  - name: wg-hub-pods
+                    namespace: teknoir-ztna
+                    port: 51820
+
+  - it: keeps the device realm and its own auth Secret when the browser gateway is on
+    template: templates/gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: GatewayConfig
+    asserts:
+      - equal:
+          path: spec.authRef
+          value: {name: stunner-auth-secret, namespace: stunner-system}
+      - notEqual:
+          path: spec.realm
+          value: browser.stunner.l7mp.io
+
+  - it: keeps the device Gateway on its class and port 3478 when the browser gateway is on
+    template: templates/gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: Gateway
+    asserts:
+      - equal:
+          path: spec.gatewayClassName
+          value: stunner-gatewayclass
+      - equal:
+          path: spec.listeners
+          value:
+            - name: turn-udp
+              port: 3478
+              protocol: TURN-UDP
+              allowedRoutes:
+                namespaces:
+                  from: Same
+
   - it: gives the browser gatewayclass its own config and the STUNner controller
     template: templates/browser-gateway.yaml
     set:

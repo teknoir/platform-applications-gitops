@@ -106,7 +106,11 @@ spec:
             # port's POST /v1/turn/browser. Its own Secret, so browser credentials never share one
             # with the device tunnels. urls is the ICE server list the browser gets.
             - name: TURN_BROWSER_URLS
+              {{- if .urls }}
               value: {{ join "," .urls | quote }}
+              {{- else }}
+              value: {{ printf "turn:turn.%s:%d?transport=udp" $domain (int .port) | quote }}
+              {{- end }}
             - name: TURN_BROWSER_SECRET_REF
               value: {{ printf "%s/%s" $turn.secretNamespace .secretName | quote }}
             - name: TURN_BROWSER_TTL

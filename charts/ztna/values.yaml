@@ -105,9 +105,11 @@ turn:
   browser:
     enabled: false
     secretName: stunner-browser-auth-secret
-    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS).
-    urls:
-      - turn:turn.teknoir.cloud:3479?transport=udp
+    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty: one server,
+    # turn:turn.<domain>:<port>?transport=udp (port = the Gateway teknoir-turn-browser, charts/stunner
+    # browser.port).
+    urls: []
+    port: 3479
     # Lifetime of the minted credential (TURN_BROWSER_TTL).
     ttl: 1h
 
@@ -116,6 +118,8 @@ turn:
 # gateway (charts/stunner browser.*) sends ICE traffic to. The per-device relays (one mediamtx pod
 # each) are created by device-controller (charts/device-controller ztna.media); nothing here runs a
 # workload. Off: the render is unchanged.
+# Turn it on only together with the admission policies for teknoir-media and the wgm- accounts
+# (templates/admission.yaml, design step #11): without them nothing stops a token mint or exec there.
 media:
   enabled: false
   relay:
@@ -128,6 +132,8 @@ media:
   # NetworkPolicy.
   networkPolicy:
     enabled: false
+    # Where Prometheus runs (it scrapes the relay's metrics on 9998).
+    metricsNamespace: teknoir-system
 
 # Who writes the access policy (admission policy, RBAC). device-controller's service account
 # is charts/device-controller serviceAccount.name in the namespace of that Application.

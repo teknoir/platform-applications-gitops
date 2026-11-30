@@ -84,6 +84,13 @@ tests:
       - matchRegex:
           path: data["mediamtx.yml"]
           pattern: 'maxReaders: 16'
+      # Every server but WebRTC is off; MoQ (on by default since mediamtx 1.21) would bypass the 8889 policy.
+      - matchRegex:
+          path: data["mediamtx.yml"]
+          pattern: '(?m)^moq: no$'
+      - matchRegex:
+          path: data["mediamtx.yml"]
+          pattern: '(?m)^rtsp: no\nrtmp: no\nhls: no\nwebrtc: yes\nsrt: no$'
 
   - it: takes the relay tuning from media.relay
     template: templates/media.yaml
@@ -185,7 +192,7 @@ tests:
             from:
               - namespaceSelector:
                   matchLabels:
-                    kubernetes.io/metadata.name: monitoring
+                    kubernetes.io/metadata.name: teknoir-system
             ports:
               - {protocol: TCP, port: 9998}
       - contains:
@@ -201,6 +208,7 @@ tests:
           path: spec.ingress
           content:
             ports:
+              - {protocol: TCP, port: 15020}
               - {protocol: TCP, port: 15021}
       - contains:
           path: spec.egress
