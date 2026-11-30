@@ -431,3 +431,76 @@ subjects:
   namespace: {{ $.Release.Namespace }}
 {{- end }}
 {{- end }}
+{{- $ztna := .Values.ztna | default dict }}
+{{- $media := $ztna.media | default dict }}
+{{- if and $ztna.enabled $media.enabled }}
+
+---
+# Cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): what the controller writes for one
+# device's mediamtx relay in the relay namespace (plugin_wireguard/media.go: the ServiceAccount,
+# Deployment and Service of the relay, and the AuthorizationPolicy the viewer principal reaches it
+# through). Namespaced on purpose, equal to the kubebuilder markers (role.yaml, Role in
+# teknoir-media). The namespace, the relay ConfigMap and the headless Service are charts/ztna
+# templates/media.yaml (media.enabled).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "device-controller.fullname" . }}-media
+  namespace: {{ $media.relayNamespace }}
+  labels:
+    {{- include "device-controller.labels" . | nindent 4 }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - serviceaccounts
+  - services
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - security.istio.io
+  resources:
+  - authorizationpolicies
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "device-controller.fullname" . }}-media-rolebinding
+  namespace: {{ $media.relayNamespace }}
+  labels:
+    {{- include "device-controller.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "device-controller.fullname" . }}-media
+subjects:
+- kind: ServiceAccount
+  name: {{ include "device-controller.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}

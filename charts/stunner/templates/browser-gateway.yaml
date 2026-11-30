@@ -1,0 +1,89 @@
+{{- /*
+GatewayClass, GatewayConfig, Gateway and UDPRoute of the browser-only TURN gateway
+(plans/nvr-webrtc-cloud-design.md). Same order and wave annotations as gateway.yaml: the STUNner CRDs
+come with the subchart in the same sync and the Gateway API CRDs at wave -1. The device gateway
+teknoir-turn and its wg-hub route are not touched.
+*/ -}}
+{{- $ns := .Release.Namespace }}
+{{- $gw := .Values.gateway }}
+{{- $b := .Values.browser | default dict }}
+{{- $be := $b.backend | default dict }}
+{{- $ra := dict "argocd.argoproj.io/sync-wave" "1" "argocd.argoproj.io/sync-options" "SkipDryRunOnMissingResource=true" }}
+{{- if $b.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ $b.gatewayClass }}
+  annotations:
+    {{- toYaml $ra | nindent 4 }}
+spec:
+  controllerName: stunner.l7mp.io/gateway-operator
+  parametersRef:
+    group: stunner.l7mp.io
+    kind: GatewayConfig
+    name: {{ $b.gatewayConfig }}
+    namespace: {{ $ns }}
+  description: STUNner TURN gateway for browser WebRTC (camera live view)
+---
+apiVersion: stunner.l7mp.io/v1
+kind: GatewayConfig
+metadata:
+  name: {{ $b.gatewayConfig }}
+  namespace: {{ $ns }}
+  annotations:
+    {{- toYaml $ra | nindent 4 }}
+spec:
+  realm: {{ $b.realm }}
+  logLevel: {{ $gw.logLevel | quote }}
+  # Ephemeral (TURN-REST) credentials from its own Secret: the hub mints browser credentials from it
+  # (charts/ztna turn.browser). Keep it apart from stunner-auth-secret, whose rotation resets every
+  # device tunnel.
+  authRef:
+    name: {{ $b.authSecret }}
+    namespace: {{ $ns }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $b.name }}
+  namespace: {{ $ns }}
+  annotations:
+    {{- toYaml $ra | nindent 4 }}
+    # As gateway.yaml: the health-check port would otherwise be published by the LoadBalancer, and
+    # k3s servicelb needs no health check; the operator names the dataplane Deployment and the
+    # LoadBalancer Service after the Gateway; Local keeps the client source IP (Cluster SNATs TURN
+    # allocations to the node address).
+    stunner.l7mp.io/disable-health-check-expose: "true"
+    stunner.l7mp.io/service-type: LoadBalancer
+    stunner.l7mp.io/external-traffic-policy: "local"
+spec:
+  gatewayClassName: {{ $b.gatewayClass }}
+  listeners:
+    - name: turn-udp
+      port: {{ $b.port }}
+      protocol: TURN-UDP
+      # Routes attach from this namespace only (the default, spelled out).
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+# The only thing a browser's TURN allocation can reach: the WebRTC ICE port of the media relays. The
+# backend is in another namespace; STUNner's own UDPRoute allows that without a ReferenceGrant.
+# No endPort: the singleton port range [port, port].
+apiVersion: stunner.l7mp.io/v1
+kind: UDPRoute
+metadata:
+  name: {{ $b.route }}
+  namespace: {{ $ns }}
+  annotations:
+    {{- toYaml $ra | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $b.name }}
+  rules:
+    - backendRefs:
+        - name: {{ $be.name }}
+          namespace: {{ $be.namespace }}
+          port: {{ $be.port }}
+{{- end }}

@@ -14,6 +14,29 @@ gateway:
   authSecret: stunner-auth-secret
   logLevel: "all:INFO"
 
+# The browser-only TURN gateway (templates/browser-gateway.yaml, plans/nvr-webrtc-cloud-design.md):
+# a second STUNner realm with its own Secret, so browser credentials never share one with the device
+# tunnels, and a UDPRoute that sends a browser's ICE traffic only to the media relay Service of
+# charts/ztna (namespace teknoir-media). Off: no browser objects, and teknoir-turn/wg-hub stay
+# byte-identical. The Secret is NOT in Git: rotating stunner-auth-secret must not touch it.
+browser:
+  enabled: false
+  gatewayClass: stunner-browser-gatewayclass
+  gatewayConfig: stunner-browser-gatewayconfig
+  name: teknoir-turn-browser
+  route: media-relays
+  # The TURN-UDP port the browser's ICE servers name (charts/ztna turn.browser.urls).
+  port: 3479
+  realm: browser.stunner.l7mp.io
+  # Secret with the browser TURN shared secret (type: ephemeral, secret: <random>):
+  # infra/scripts/gen-stunner-auth-secret.sh --context <ctx> --name stunner-browser-auth-secret.
+  authSecret: stunner-browser-auth-secret
+  # The UDPRoute backend: headless Service of charts/ztna/templates/media.yaml.
+  backend:
+    name: wg-media-relays
+    namespace: teknoir-media
+    port: 8189
+
 hub:
   # The UDPRoute backends: headless Services of charts/ztna. wg-hub-pods lists every hub pod, ready
   # or not (hub-ha, plans/ztna-later.md), so a failover needs no re-render. wg-hub selects only the

@@ -1,0 +1,198 @@
+suite: browser TURN gateway
+release:
+  name: stunner
+  namespace: stunner-system
+templates:
+  - templates/gateway.yaml
+  - templates/browser-gateway.yaml
+tests:
+  # plans/nvr-webrtc-cloud-design.md: a second STUNner realm for the browser's WebRTC camera path,
+  # off by default. The device gateway teknoir-turn and its wg-hub route must not change.
+  - it: renders nothing new while browser.enabled is false
+    template: templates/browser-gateway.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps the device gateway teknoir-turn and its wg-hub route unchanged when the browser gateway is on
+    template: templates/gateway.yaml
+    set:
+      browser.enabled: true
+    asserts:
+      - containsDocument:
+          kind: GatewayClass
+          apiVersion: gateway.networking.k8s.io/v1
+          name: stunner-gatewayclass
+          any: true
+      - containsDocument:
+          kind: GatewayConfig
+          apiVersion: stunner.l7mp.io/v1
+          name: stunner-gatewayconfig
+          namespace: stunner-system
+          any: true
+      - containsDocument:
+          kind: Gateway
+          apiVersion: gateway.networking.k8s.io/v1
+          name: teknoir-turn
+          namespace: stunner-system
+          any: true
+      - containsDocument:
+          kind: UDPRoute
+          apiVersion: stunner.l7mp.io/v1
+          name: wg-hub
+          namespace: stunner-system
+          any: true
+
+  - it: gives the browser gatewayclass its own config and the STUNner controller
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: GatewayClass
+    asserts:
+      - equal:
+          path: metadata.name
+          value: stunner-browser-gatewayclass
+      - equal:
+          path: spec.controllerName
+          value: stunner.l7mp.io/gateway-operator
+      - equal:
+          path: spec.parametersRef
+          value:
+            group: stunner.l7mp.io
+            kind: GatewayConfig
+            name: stunner-browser-gatewayconfig
+            namespace: stunner-system
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "1"
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: SkipDryRunOnMissingResource=true
+
+  - it: puts the browser gatewayconfig in its own realm with its own auth Secret
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: GatewayConfig
+    asserts:
+      - equal:
+          path: metadata.name
+          value: stunner-browser-gatewayconfig
+      - equal:
+          path: metadata.namespace
+          value: stunner-system
+      - equal:
+          path: spec.realm
+          value: browser.stunner.l7mp.io
+      - equal:
+          path: spec.authRef
+          value:
+            name: stunner-browser-auth-secret
+            namespace: stunner-system
+      - notExists:
+          path: spec.sharedSecret
+      - equal:
+          path: spec.logLevel
+          value: "all:INFO"
+
+  - it: listens TURN-UDP on 3479 as a LoadBalancer with local traffic policy, as the device gateway does
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: Gateway
+    asserts:
+      - equal:
+          path: metadata.name
+          value: teknoir-turn-browser
+      - equal:
+          path: metadata.namespace
+          value: stunner-system
+      - equal:
+          path: spec.gatewayClassName
+          value: stunner-browser-gatewayclass
+      - equal:
+          path: spec.listeners
+          value:
+            - name: turn-udp
+              port: 3479
+              protocol: TURN-UDP
+              allowedRoutes:
+                namespaces:
+                  from: Same
+      - equal:
+          path: metadata.annotations["stunner.l7mp.io/service-type"]
+          value: LoadBalancer
+      - equal:
+          path: metadata.annotations["stunner.l7mp.io/external-traffic-policy"]
+          value: local
+      - equal:
+          path: metadata.annotations["stunner.l7mp.io/disable-health-check-expose"]
+          value: "true"
+
+  - it: routes the browser TURN allocation only to the media relay Service
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: UDPRoute
+    asserts:
+      - equal:
+          path: metadata.name
+          value: media-relays
+      - equal:
+          path: metadata.namespace
+          value: stunner-system
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: teknoir-turn-browser
+      - equal:
+          path: spec.rules
+          value:
+            - backendRefs:
+                - name: wg-media-relays
+                  namespace: teknoir-media
+                  port: 8189
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "1"
+
+  - it: takes the browser port, realm, names and backend from browser.*
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+      browser.port: 3480
+      browser.realm: other.stunner.l7mp.io
+      browser.name: my-turn
+      browser.route: my-route
+      browser.gatewayClass: my-class
+      browser.gatewayConfig: my-config
+      browser.authSecret: my-secret
+      browser.backend:
+        name: my-relays
+        namespace: other-media
+        port: 8188
+    documentSelector:
+      path: kind
+      value: UDPRoute
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-route
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: my-turn
+      - equal:
+          path: spec.rules[0].backendRefs
+          value:
+            - name: my-relays
+              namespace: other-media
+              port: 8188

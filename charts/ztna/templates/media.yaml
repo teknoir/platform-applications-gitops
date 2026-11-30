@@ -1,0 +1,184 @@
+{{- /*
+Cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): the teknoir-media namespace, the one
+static mediamtx relay config every per-device relay pod mounts, the headless Service the browser-only
+TURN gateway (charts/stunner browser.*) sends ICE traffic to, and, behind its own switch, the relay
+NetworkPolicy. The relays themselves are created by device-controller (plugin_wireguard/media.go),
+not here: mediamtx parses untrusted RTSP from devices and WebRTC from browsers, so it must not run
+where the hub trusts the whole namespace (teknoir-ztna).
+*/ -}}
+{{- $media := .Values.media | default dict }}
+{{- $relay := $media.relay | default dict }}
+{{- $np := $media.networkPolicy | default dict }}
+{{- if $media.enabled }}
+---
+# The relay namespace. In the mesh (sidecar, so the relay's WHEP port sees the Backstage principal);
+# every pod the controller creates there runs non-root, read-only, all capabilities dropped. Removing
+# the media switch must never delete the namespace under running relays: it is kept on removal, as
+# teknoir-ztna is.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: teknoir-media
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    istio-injection: enabled
+    app.kubernetes.io/part-of: teknoir-ztna
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest
+---
+# The one relay config: every relay is a stateless mediamtx that holds no credentials. Only WebRTC
+# (WHEP) is on; the source is the device's own wg-media-dialer in teknoir-ztna over RTSP/TCP, and the
+# path name pins both halves to the same device (<wgm-hash>/<camera>): the regex captures the relay
+# (wgm-<20 hex>) and the camera path, so a relay can only pull its own device. The dialer's
+# AuthorizationPolicy admits exactly that one relay principal. sourceOnDemand starts the RTSP
+# connection on the first reader and closes it 10 s after the last.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wg-media-relay
+  namespace: teknoir-media
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+data:
+  mediamtx.yml: |
+    logLevel: {{ $relay.logLevel | default "info" }}
+    # Everything the browser path does not need is off (the relay is not an API, recording or proxy).
+    api: no
+    metrics: yes
+    metricsAddress: :9998
+    rtsp: no
+    rtmp: no
+    hls: no
+    webrtc: yes
+    srt: no
+    playback: no
+    pprof: no
+    # WHEP on :8889 (the mesh port the Backstage principal is allowed on). ICE over UDP 8189 (the
+    # port the headless Service names and the browser TURN gateway routes to) and the advertised
+    # interface addresses; no STUN servers of its own.
+    webrtcAddress: :8889
+    webrtcLocalUDPAddress: :8189
+    webrtcLocalTCPAddress: ''
+    webrtcIPsFromInterfaces: yes
+    webrtcICEServers2: []
+    # The AuthorizationPolicy limits 8889 and 9998; the reader needs no password.
+    authInternalUsers:
+      - user: any
+        pass: ""
+        ips: []
+        permissions:
+          - action: read
+          - action: metrics
+    paths:
+      "~^(wgm-[0-9a-f]{20})/([A-Za-z0-9][A-Za-z0-9_-]{0,62})$":
+        source: rtsp://$G1.teknoir-ztna.svc.cluster.local:8554/$G2
+        rtspTransport: tcp
+        sourceOnDemand: yes
+        sourceOnDemandStartTimeout: {{ $relay.sourceOnDemandStartTimeout | default "10s" }}
+        sourceOnDemandCloseAfter: {{ $relay.sourceOnDemandCloseAfter | default "10s" }}
+        maxReaders: {{ int ($relay.maxReaders | default 16) }}
+---
+# The browser TURN gateway's only backend (charts/stunner browser.*, UDPRoute media-relays): every
+# relay pod, ready or not (rendered by device-controller with the media-relay component label), on
+# the WebRTC ICE port. Headless: STUNner addresses the pod IP, not a ClusterIP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: wg-media-relays
+  namespace: teknoir-media
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+    ztna.teknoir.org/component: media-relay
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    ztna.teknoir.org/component: media-relay
+  ports:
+    - name: webrtc-ice
+      port: 8189
+      protocol: UDP
+{{- if $np.enabled }}
+---
+# Isolation of the relays (plans/nvr-webrtc-cloud-design.md, "NetworkPolicy and egress limits": a
+# separate switch, shipped later; on EKS it needs a CNI that enforces NetworkPolicy). Ingress: the
+# WHEP port from the Backstage backend's namespace, metrics from the monitoring namespace, ICE from
+# the browser TURN gateway, and the Istio probe port from the kubelet (no from: the node). Egress:
+# DNS, istiod (the sidecar), RTSP to exactly the media dialers of the same namespace, and the UDP
+# replies to the STUNner dataplane.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: media-relay
+  namespace: teknoir-media
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  podSelector:
+    matchLabels:
+      ztna.teknoir.org/component: media-relay
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: teknoir-system
+      ports:
+        - protocol: TCP
+          port: 8889
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9998
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: stunner-system
+      ports:
+        - protocol: UDP
+          port: 8189
+    - ports:
+        - protocol: TCP
+          port: 15021
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+      ports:
+        - protocol: TCP
+          port: 15012
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: teknoir-ztna
+          podSelector:
+            matchLabels:
+              ztna.teknoir.org/component: media-dialer
+      ports:
+        - protocol: TCP
+          port: 8554
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: stunner-system
+      ports:
+        - protocol: UDP
+{{- end }}
+{{- end }}

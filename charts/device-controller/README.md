@@ -39,10 +39,20 @@ can be set to `[Warn, Audit]` without a code change.
 Break-glass: pause the Application's auto-sync and delete the ValidatingAdmissionPolicyBinding `virtual-device-shape`
 (the policy then does nothing); restore it afterwards. Through GitOps: `virtualDevices.shapePolicy.enabled: false`.
 
+## Cloud WebRTC camera path (`ztna.media`, default off)
+
+`plans/nvr-webrtc-cloud-design.md`. With `ztna.media.enabled`, the `ZTNA` JSON of the parameters ConfigMap gets a
+`media` block (`relayImage` required, `relayNamespace` default `teknoir-media`, `viewerPrincipals`,
+`metricsPrincipals`) and `templates/rbac.yaml` adds Role `device-controller-media` plus its RoleBinding in
+`relayNamespace` (serviceaccounts, services, deployments, authorizationpolicies) for the per-device relay objects the
+controller creates there. The namespace, the relay ConfigMap and the headless Service `wg-media-relays` come from
+`charts/ztna` (`media.enabled`). Off: no key, no Role, render unchanged.
+
 ## Tests
 
 - `helm unittest charts/device-controller` (`tests/virtual_devices_vap_test.yaml`: the rules, the namespace selector,
-  the UPDATE guard, the actions and the gates). CI runs it through `scripts/ci/helm-unittest.sh`.
+  the UPDATE guard, the actions and the gates; `tests/ztna_test.yaml`: the ZTNA and media JSON, the ztna and media
+  Roles). CI runs it through `scripts/ci/helm-unittest.sh`.
 - `tests/k3d-vdev-vap-test.sh` (by hand, context `k3d-teknoir-dev` only, like the teknoirbot tests): behaviour against a
   real API server. It installs stub KubeVirt CRDs when the cluster has none, creates a labelled and an unlabelled
   namespace, applies the rendered policy, and checks that the `BuildVM` goldens in `tests/testdata/` (the shape before
