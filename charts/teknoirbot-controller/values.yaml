@@ -7,7 +7,10 @@ image:
 # The image is pulled from Harbor with the node credential (CI v4 P6.2), so no pull secret.
 imagePullSecrets: []
 serviceAccount: {name: teknoirbot-controller}
-leaderElection: true
+# One replica, so leader election only adds a way to die: when r415's API server stalls past the
+# renew deadline the manager loses its Lease and exits (8 restarts, 2026-11-26..28). Off, with a
+# Recreate rollout so an old and a new pod never reconcile at once.
+leaderElection: false
 resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
 podSecurityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
 securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}

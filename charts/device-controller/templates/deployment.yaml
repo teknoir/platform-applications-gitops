@@ -7,7 +7,14 @@ metadata:
     {{- include "device-controller.labels" . | nindent 4 }}
     control-plane: controller-manager
 spec:
+  {{- if and (gt (int .Values.replicaCount) 1) (not .Values.leaderElection) }}
+  {{- fail "device-controller: replicaCount > 1 needs leaderElection: true" }}
+  {{- end }}
   replicas: {{ .Values.replicaCount }}
+  {{- if not .Values.leaderElection }}
+  # Without leader election the old pod must be gone before the new one starts.
+  strategy: {type: Recreate}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "device-controller.selectorLabels" . | nindent 6 }}
@@ -39,7 +46,9 @@ spec:
         command:
         - /manager
         args:
+        {{- if .Values.leaderElection }}
         - --leader-elect
+        {{- end }}
         - --health-probe-bind-address=:8081
         env:
         - name: GITHUB_CREDENTIALS_FILE

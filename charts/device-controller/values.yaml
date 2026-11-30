@@ -2,6 +2,12 @@
 
 replicaCount: 1
 
+# With one replica, leader election only adds a way to die: when r415's API server stalls past the
+# renew deadline the manager loses its Lease and exits (9 restarts, 2026-11-26..28). Off, with a
+# Recreate rollout so an old and a new pod never reconcile at once. Turn it on before raising
+# replicaCount (the chart refuses more than one replica without it).
+leaderElection: false
+
 image:
   repository: harbor.teknoir.cloud/teknoir/device-controller
   # pinned in pins/device-controller.yaml (Kargo stage pin-device-controller)

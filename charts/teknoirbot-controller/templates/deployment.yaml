@@ -9,6 +9,10 @@ metadata:
     kustomize.component: teknoirbot-controller
 spec:
   replicas: 1
+  {{- if not .Values.leaderElection }}
+  # Without leader election the old pod must be gone before the new one starts.
+  strategy: {type: Recreate}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "teknoirbot-controller.selectorLabels" . | nindent 6 }}
