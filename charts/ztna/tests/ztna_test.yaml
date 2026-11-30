@@ -1538,3 +1538,108 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "backstage.serviceAccount must be"
+
+  # --- browser TURN (plans/nvr-webrtc-cloud-design.md): the hub's second credential minter and its own
+  # Secret. Off by default: the deployment and the role above are unchanged.
+  - it: adds no browser TURN env while turn.browser.enabled is false
+    template: templates/hub.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_SECRET_REF}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_TTL}
+
+  - it: configures the browser TURN minter only with turn.browser.enabled
+    template: templates/hub.yaml
+    set:
+      turn.browser.enabled: true
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.teknoir.cloud:3479?transport=udp"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_SECRET_REF, value: stunner-system/stunner-browser-auth-secret}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_TTL, value: 1h}
+
+  - it: derives the browser TURN url from the domain and turn.browser.port when urls is empty
+    template: templates/hub.yaml
+    set:
+      domain: example.org
+      turn.browser.enabled: true
+      turn.browser.port: 3480
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.example.org:3480?transport=udp"}
+
+  - it: joins several browser TURN urls with a comma and takes the TTL from turn.browser.ttl
+    template: templates/hub.yaml
+    set:
+      turn.browser.enabled: true
+      turn.browser.urls:
+        - turn:turn.example.test:3479?transport=udp
+        - turns:turn.example.test:443?transport=tcp
+      turn.browser.ttl: 30m
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.example.test:3479?transport=udp,turns:turn.example.test:443?transport=tcp"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_TTL, value: 30m}
+
+  - it: grants the browser TURN Secret by name only when turn.browser.enabled (one name, get)
+    template: templates/rbac.yaml
+    set:
+      turn.browser.enabled: true
+    asserts:
+      - isKind:
+          of: Role
+        documentIndex: 4
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: [secrets]
+              resourceNames: [stunner-auth-secret]
+              verbs: [get]
+            - apiGroups: [""]
+              resources: [secrets]
+              resourceNames: [stunner-browser-auth-secret]
+              verbs: [get]
+        documentIndex: 4
+
+  - it: takes the browser TURN Secret name from turn.browser.secretName
+    template: templates/rbac.yaml
+    set:
+      turn.browser.enabled: true
+      turn.browser.secretName: my-browser-secret
+    asserts:
+      - equal:
+          path: rules[1].resourceNames
+          value: [my-browser-secret]
+        documentIndex: 4
+      - equal:
+          path: rules[1].verbs
+          value: [get]
+        documentIndex: 4

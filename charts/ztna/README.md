@@ -245,6 +245,29 @@ sync and an hourly CronJob (`pullSecretCopy.refreshSchedule`) repeats it (get on
 create/patch in `teknoir-ztna`, no sidecar, nothing prints the value), so a rotated token reaches the namespace within the
 hour without a Git change; set `pullSecretCopy.enabled=false` if the package is public.
 
+## Cloud WebRTC camera path (`templates/media.yaml`, `media.enabled`, default false)
+
+`plans/nvr-webrtc-cloud-design.md`. One mediamtx relay pod per live device serves the browser, and the hub
+brokers the sessions; this chart owns the parts that are not per device:
+
+| Object | Notes |
+|---|---|
+| `Namespace teknoir-media` | `istio-injection: enabled`, kept on removal (`Prune=false,Delete=false`), like `teknoir-ztna` |
+| `ConfigMap wg-media-relay` | the one static `mediamtx.yml`: WebRTC/WHEP `:8889`, ICE UDP `:8189`, metrics `:9998`, everything else off. One path `~^(wgm-[0-9a-f]{20})/<camera>$` whose source is `teknoir-ztna/<wgm-hash>:8554/<camera>`, on demand (`media.relay.*`: `maxReaders`, both on-demand timeouts, `logLevel`) |
+| `Service wg-media-relays` | headless (`clusterIP: None`, `publishNotReadyAddresses: true`), selector `ztna.teknoir.org/component=media-relay`, UDP `8189` `webrtc-ice`: the only backend of the browser TURN gateway (`charts/stunner browser.enabled`) |
+| `NetworkPolicy media-relay` | only with `media.networkPolicy.enabled` (a later release: on EKS it needs a CNI that enforces it) |
+
+The relay pods themselves (ServiceAccount, Deployment, Service, AuthorizationPolicy, one set per device) are created by
+device-controller (`charts/device-controller ztna.media`, `plugin_wireguard/media.go`), not here. A relay holds no
+credential: mediamtx parses untrusted RTSP from the device and WebRTC from the browser, so it runs outside `teknoir-ztna`
+where the hub trusts the whole namespace.
+
+The browser's TURN credentials come from the hub's status port (`POST /v1/turn/browser`, Backstage service account
+only), minted from a second Secret: `turn.browser.{enabled, secretName, urls, ttl}` renders `TURN_BROWSER_URLS`,
+`TURN_BROWSER_SECRET_REF` and `TURN_BROWSER_TTL`, and the hub Role gets `get` on that one Secret
+(`stunner-system/stunner-browser-auth-secret`, by name only). Off by default; the render is unchanged then.
+The Secret is not in Git: `infra/scripts/gen-stunner-auth-secret.sh --context <ctx> --name stunner-browser-auth-secret`.
+
 ## The STUNner chart dependency
 
 `charts/stunner/Chart.lock` and `charts/stunner/charts/stunner-1.2.1.tgz` are **committed** (`.gitignore` re-includes them

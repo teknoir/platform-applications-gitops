@@ -239,3 +239,124 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "ztna.gatewayImage is required when ztna.enabled"
+
+  # --- cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): the media block of the ZTNA JSON and
+  # the controller's Role in the relay namespace. Off by default, so the ZTNA render is unchanged.
+  - it: leaves the media block out of the ZTNA JSON while ztna.media.enabled is false
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data.ZTNA
+          pattern: '"media"'
+
+  - it: renders the media block of the ZTNA JSON when enabled
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.media.enabled: true
+      ztna.media.relayImage: "harbor.teknoir.cloud/proxy/mediamtx:1.21.4@sha256:5555555555555555555555555555555555555555555555555555555555555555"
+    asserts:
+      - matchRegex:
+          path: data.ZTNA
+          pattern: '"media":\{"enabled":true,"metricsPrincipals":\[\],"relayImage":"harbor.teknoir.cloud/proxy/mediamtx:1\.21\.4@sha256:5+","relayNamespace":"teknoir-media","viewerPrincipals":\["cluster\.local/ns/teknoir-system/sa/backstage-api"\]\}'
+
+  - it: takes the media principals, the relay namespace and (here) the empty metrics list from values
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.media.enabled: true
+      ztna.media.relayImage: "img:1@sha256:6666666666666666666666666666666666666666666666666666666666666666"
+      ztna.media.relayNamespace: other-media
+      ztna.media.viewerPrincipals: [cluster.local/ns/teknoir-system/sa/front]
+      ztna.media.metricsPrincipals: [cluster.local/ns/teknoir-system/sa/monitoring-prometheus]
+    asserts:
+      - matchRegex:
+          path: data.ZTNA
+          pattern: '"metricsPrincipals":\["cluster\.local/ns/teknoir-system/sa/monitoring-prometheus"\]'
+      - matchRegex:
+          path: data.ZTNA
+          pattern: '"relayNamespace":"other-media"'
+      - matchRegex:
+          path: data.ZTNA
+          pattern: '"viewerPrincipals":\["cluster\.local/ns/teknoir-system/sa/front"\]'
+
+  - it: fails the render when media is enabled without a relay image
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.media.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "ztna.media.relayImage is required"
+
+  - it: renders no media Role while ztna.media.enabled is false (the ztna pair and the vdev pair only)
+    template: templates/rbac.yaml
+    set:
+      ztna.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 10
+
+  - it: grants the controller a Role in the relay namespace for the per-device relays
+    template: templates/rbac.yaml
+    set:
+      ztna.enabled: true
+      ztna.media.enabled: true
+      ztna.media.relayImage: "img:1@sha256:7777777777777777777777777777777777777777777777777777777777777777"
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-device-controller-media
+    asserts:
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: teknoir-media
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [""], resources: [serviceaccounts, services], verbs: [get, list, watch, create, update, patch, delete]}
+            - {apiGroups: [apps], resources: [deployments], verbs: [get, list, watch, create, update, patch, delete]}
+            - {apiGroups: [security.istio.io], resources: [authorizationpolicies], verbs: [get, list, watch, create, update, patch, delete]}
+
+  - it: binds the media Role to the controller service account in the relay namespace
+    template: templates/rbac.yaml
+    set:
+      ztna.enabled: true
+      ztna.media.enabled: true
+      ztna.media.relayImage: "img:1@sha256:8888888888888888888888888888888888888888888888888888888888888888"
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-device-controller-media-rolebinding
+    asserts:
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: metadata.namespace
+          value: teknoir-media
+      - equal:
+          path: roleRef.name
+          value: RELEASE-NAME-device-controller-media
+      - equal:
+          path: subjects[0].name
+          value: device-controller-service-account
+      - equal:
+          path: subjects[0].namespace
+          value: NAMESPACE
+
+  - it: takes the media Role namespace from ztna.media.relayNamespace
+    template: templates/rbac.yaml
+    set:
+      ztna.enabled: true
+      ztna.media.enabled: true
+      ztna.media.relayImage: "img:1@sha256:9999999999999999999999999999999999999999999999999999999999999999"
+      ztna.media.relayNamespace: other-media
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-device-controller-media
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: other-media

@@ -95,6 +95,45 @@ turn:
   # Namespace and Secret of the TURN shared secret. NOT in Git: infra/scripts/gen-stunner-auth-secret.sh.
   secretNamespace: stunner-system
   secretName: stunner-auth-secret
+  # Browser TURN (plans/nvr-webrtc-cloud-design.md): the hub mints short-lived credentials for the
+  # browser's WebRTC camera path (POST /v1/turn/browser on its status port) from a second STUNner
+  # realm and Secret (charts/stunner browser.*), so a browser reaches only the media relay through
+  # the Gateway teknoir-turn-browser. Off: no TURN_BROWSER_* env and no Secret rule; the device
+  # TURN path is untouched. The Secret is NOT in Git:
+  # infra/scripts/gen-stunner-auth-secret.sh --context <ctx> --name stunner-browser-auth-secret.
+  # Rotate it separately from stunner-auth-secret (which resets every device tunnel).
+  browser:
+    enabled: false
+    secretName: stunner-browser-auth-secret
+    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty: one server,
+    # turn:turn.<domain>:<port>?transport=udp (port = the Gateway teknoir-turn-browser, charts/stunner
+    # browser.port).
+    urls: []
+    port: 3479
+    # Lifetime of the minted credential (TURN_BROWSER_TTL).
+    ttl: 1h
+
+# Cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): the namespace teknoir-media with the
+# static mediamtx relay config (templates/media.yaml) and the headless Service the browser-only TURN
+# gateway (charts/stunner browser.*) sends ICE traffic to. The per-device relays (one mediamtx pod
+# each) are created by device-controller (charts/device-controller ztna.media); nothing here runs a
+# workload. Off: the render is unchanged.
+# Turn it on only together with the admission policies for teknoir-media and the wgm- accounts
+# (templates/admission.yaml, design step #11): without them nothing stops a token mint or exec there.
+media:
+  enabled: false
+  relay:
+    # Readers one relay path serves at once (one RTSP/TCP connection per watched camera).
+    maxReaders: 16
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+    logLevel: info
+  # The design ships the isolation in a later release: on EKS it needs a CNI that enforces
+  # NetworkPolicy.
+  networkPolicy:
+    enabled: false
+    # Where Prometheus runs (it scrapes the relay's metrics on 9998).
+    metricsNamespace: teknoir-system
 
 # Who writes the access policy (admission policy, RBAC). device-controller's service account
 # is charts/device-controller serviceAccount.name in the namespace of that Application.

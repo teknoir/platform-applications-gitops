@@ -106,6 +106,15 @@ rules:
     resources: ["secrets"]
     resourceNames: [{{ .Values.turn.secretName | quote }}]
     verbs: ["get"]
+  {{- with .Values.turn.browser }}
+  {{- if .enabled }}
+  # The browser TURN credentials (POST /v1/turn/browser): its own Secret, by name only.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .secretName | quote }}]
+    verbs: ["get"]
+  {{- end }}
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

@@ -204,6 +204,14 @@ place: fail instead, because an enabled ZTNA without the gateway would silently 
 emitted when set, so an older controller image never sees the keys. */ -}}
 {{- if $z.defaultOn }}{{- $_ := set $c "defaultOn" true -}}{{- end -}}
 {{- if $z.deviceKeyWindowMinutes }}{{- $_ := set $c "deviceKeyWindowMinutes" (int $z.deviceKeyWindowMinutes) -}}{{- end -}}
+{{- /* Cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): only with its own switch, so an older
+controller image never sees the key. The relay image is required then: an empty one is the controller's
+off switch, and an enabled media config without it would silently create no relays. */ -}}
+{{- $m := $z.media | default dict -}}
+{{- if $m.enabled -}}
+{{- if not $m.relayImage }}{{- fail "ztna.media.relayImage is required when ztna.media.enabled (the mediamtx image, '<tag>@sha256:<digest>', through the registry mirror; scripts/images.yaml mediamtx)" -}}{{- end -}}
+{{- $_ := set $c "media" (dict "enabled" true "relayImage" $m.relayImage "relayNamespace" ($m.relayNamespace | default "teknoir-media") "viewerPrincipals" ($m.viewerPrincipals | default list) "metricsPrincipals" ($m.metricsPrincipals | default list)) -}}
+{{- end -}}
 {{- toJson $c -}}
 {{- end }}
 
