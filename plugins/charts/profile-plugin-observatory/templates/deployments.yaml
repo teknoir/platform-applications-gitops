@@ -120,6 +120,9 @@ spec:
           ports:
             - name: http-ws
               containerPort: 8080
+            # CLEAR_CAMERA only, for the portal: no VirtualService routes it, authpolicy.yaml limits it.
+            - name: http-ws-int
+              containerPort: 8081
           env:
           - name: APP_NAME
             value: "wss-mqtt"
@@ -127,6 +130,8 @@ spec:
             value: "{{ .Values.wssMqtt.image.version | splitList "@" | first }}"
           - name: WSS_PORT
             value: "8080"
+          - name: INTERNAL_WSS_PORT
+            value: "8081"
           - name: CHECK_ACTIVE_INTERVAL
             value: "10000"
           - name: TIME_INTERVAL
