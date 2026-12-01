@@ -9,8 +9,9 @@
 #     Backstage API service account), charts/teknoirbot-controller/tests/k3d-vap-test.sh and k3d-fence-test.sh
 #     (the device guard and the bot fence) and charts/device-controller/tests/k3d-vdev-vap-test.sh (the virtual
 #     device VM/VMI shape policy), charts/stunner/tests/k3d-browser-gateway-test.sh (the browser TURN gateway next
-#     to teknoir-turn on the real STUNner operator) and charts/ztna/tests/k3d-media-vap-test.sh (the media-relay
-#     admission policies against device-controller and the kubelet) against the throwaway cluster k3d-teknoir-dev
+#     to teknoir-turn on the real STUNner operator), charts/stunner/tests/k3d-turn-tls-test.sh (TURN over TLS on 443
+#     through a real Istio 1.29.2 ingress, installed and purged by the test) and charts/ztna/tests/k3d-media-vap-test.sh
+#     (the media-relay admission policies against device-controller and the kubelet) against the throwaway cluster k3d-teknoir-dev
 #   Output: verbose for humans and CI. Under a coding agent (CLAUDECODE, AI_AGENT, Codex) it prints only the section
 #   totals, plus the end of the log on failure; the full log is always written to .test-logs/ (git-ignored).
 set -euo pipefail
@@ -100,6 +101,8 @@ if [[ "${K3D:-}" == "1" ]]; then
   charts/device-controller/tests/k3d-vdev-vap-test.sh
   echo "== Browser TURN gateway next to teknoir-turn on the real STUNner 1.2.1 operator (k3d-teknoir-dev)"
   charts/stunner/tests/k3d-browser-gateway-test.sh
+  echo "== TURN over TLS on 443 through a real Istio 1.29.2 ingress and the STUNner operator (k3d-teknoir-dev)"
+  charts/stunner/tests/k3d-turn-tls-test.sh
   echo "== Media-relay admission policies vs device-controller and the kubelet token mint (k3d-teknoir-dev)"
   charts/ztna/tests/k3d-media-vap-test.sh
 fi

@@ -1,0 +1,64 @@
+{{- /*
+TURN over TLS on 443 for browsers that cannot use UDP (plans/nvr-webrtc-cloud-design.md, "TURN over TLS").
+The Istio ingress that owns 443 terminates TLS for <hostPrefix>.<domain> with the wildcard certificate it
+already serves (no key in STUNner, renewals reload in Envoy) and forwards plain TCP to the TURN-TCP listener
+of the browser Gateway (browser-gateway.yaml). The hop from the ingress to stunnerd stays on the node; TURN
+carries only an HMAC, and the media is DTLS-SRTP end to end.
+
+The Gateway lives in istio-system (credentialName must be in the ingress namespace). Its host carries the
+namespace prefix stunner-system/, so only a VirtualService in this namespace can bind it. The server is
+protocol TLS, mode SIMPLE: Envoy picks the filter chain by SNI, the exact name before the *.<domain> HTTPS
+chain of teknoir-gateway, and a TLS server uses tcp_proxy, so the oauth2-proxy ext_authz EnvoyFilter
+(charts/auth, http_connection_manager only) does not apply.
+*/ -}}
+{{- $b := .Values.browser | default dict }}
+{{- $tls := $b.tls | default dict }}
+{{- if and $b.enabled $tls.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $istio := $tls.istio | default dict }}
+{{- $domain := required "domain is required for browser.tls" .Values.domain }}
+{{- $host := printf "%s.%s" (required "browser.tls.hostPrefix is required" $tls.hostPrefix) $domain }}
+{{- $cred := $istio.credentialName | default (printf "%s-wildcard-tls" (replace "." "-" $domain)) }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: {{ $istio.gateway }}
+  namespace: {{ $istio.namespace }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  selector:
+    {{- toYaml $istio.selector | nindent 4 }}
+  servers:
+    - port:
+        number: 443
+        name: tls-turn
+        protocol: TLS
+      hosts:
+        - {{ printf "%s/%s" $ns $host | quote }}
+      tls:
+        mode: SIMPLE
+        credentialName: {{ $cred | quote }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ $istio.gateway }}
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  hosts:
+    - {{ $host | quote }}
+  gateways:
+    - {{ printf "%s/%s" $istio.namespace $istio.gateway | quote }}
+  tcp:
+    - match:
+        - port: 443
+      route:
+        - destination:
+            host: {{ printf "%s.%s.svc.cluster.local" $b.name $ns }}
+            port:
+              number: {{ int $tls.port }}
+{{- end }}

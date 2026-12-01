@@ -36,6 +36,33 @@ browser:
     name: wg-media-relays
     namespace: teknoir-media
     port: 8189
+  # TURN over TLS on 443 for browsers that cannot use UDP (plans/nvr-webrtc-cloud-design.md, "TURN over
+  # TLS"; templates/browser-tls.yaml). The Istio ingress terminates TLS for <hostPrefix>.<domain> with the
+  # wildcard certificate it already serves and forwards plain TCP to a TURN-TCP listener of the Gateway
+  # above, so there is no new router forward, DNS record or certificate, and no TLS key in STUNner. Same
+  # realm, Secret, dataplane pod and UDPRoute as the UDP listener (the relays see the same peer). The
+  # browser gets the URL only once charts/ztna turn.browser lists turns:turn-tls.<domain>:443 (a follow-up PR).
+  # Off: nothing of it renders.
+  tls:
+    enabled: true
+    # The TURN-TCP listener (also published on the LoadBalancer IP, not router-forwarded). Not 3479:
+    # Istio looks a Service port up by number, and the UDP port must not shadow it.
+    port: 3480
+    # The ingress host: <hostPrefix>.<domain> (one label under the wildcard certificate). Not turn.<domain>:
+    # the in-cluster CoreDNS rewrites that name to the device gateway (charts/virtual-devices).
+    hostPrefix: turn-tls
+    # The Istio Gateway (namespace istio-system, where the certificate Secret lives) on the ingress that
+    # owns 443 (Service istio-ingressgateway, router forward 443).
+    istio:
+      namespace: istio-system
+      gateway: turn-tls
+      selector:
+        istio: ingressgateway
+      # <domain with dashes>-wildcard-tls (cert-manager Certificate teknoir-wildcard, charts/istio).
+      credentialName: ""
+
+# Platform domain (as charts/ztna and charts/istio): browser.tls serves turn-tls.<domain>.
+domain: teknoir.cloud
 
 hub:
   # The UDPRoute backends: headless Services of charts/ztna. wg-hub-pods lists every hub pod, ready
