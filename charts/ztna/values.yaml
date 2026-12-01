@@ -105,11 +105,18 @@ turn:
   browser:
     enabled: true
     secretName: stunner-browser-auth-secret
-    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty: one server,
+    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty:
     # turn:turn.<domain>:<port>?transport=udp (port = the Gateway teknoir-turn-browser, charts/stunner
-    # browser.port).
+    # browser.port), plus the TURN over TLS URL of tls below.
     urls: []
     port: 3479
+    # With urls empty, also turns:<hostPrefix>.<domain>:<port>?transport=tcp: TURN over TLS on 443, which
+    # the Istio ingress terminates and forwards to the TURN-TCP listener (charts/stunner browser.tls;
+    # same Secret and realm). On since 2026-12-01 (design step 7).
+    tls:
+      enabled: true
+      hostPrefix: turn-tls
+      port: 443
     # Lifetime of the minted credential (TURN_BROWSER_TTL).
     ttl: 1h
 
