@@ -285,7 +285,7 @@ as "${ARGO}" patch pod hubpod -n teknoir-ztna --type merge -p "{\"metadata\":{\"
 
 # --- TokenRequest for the ZTNA service accounts
 for sa in wg-hub wg-flags plain-sa; do "${KC[@]}" create serviceaccount "$sa" -n teknoir-ztna >/dev/null 2>&1 || true; done
-# wgt-/wgm- accounts are device-controller's (ztna-delegate-accounts denies even a cluster admin)
+# wgt-/wgm- accounts are device-controller's (ztna-delegate-accounts denies a cluster admin who does not impersonate it)
 as "${DC}" create serviceaccount wgt-0123456789 -n teknoir-ztna >/dev/null
 tok() { # description user sa want(deny|pass)
   local d=$1 u=$2 sa=$3 want=$4 out got
@@ -321,6 +321,26 @@ done
 tokns "backstage-api mints a token for wgt- in teknoir-media" "${BACKSTAGE_API}" teknoir-media wgt-0123456789 deny
 tokns "backstage-api mints a token for an unrelated account in teknoir-media" "${BACKSTAGE_API}" teknoir-media plain-sa pass
 "${KC[@]}" create serviceaccount wgm-0123456789 -n other >/dev/null
+# legacy token Secrets for the guarded accounts: kube-system only
+tsecret() { printf '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"%s","annotations":{"kubernetes.io/service-account.name":"%s"}},"type":"%s"}\n' "$1" "$2" "${3:-kubernetes.io/service-account-token}"; }
+secverdict() { # description want(allow|deny) user namespace manifest
+  local d=$1 want=$2 u=$3 ns=$4 f=$5 out got
+  out=$(as "$u" create -n "$ns" -f "$f" 2>&1) && got=allow || {
+    grep -q "ValidatingAdmissionPolicy 'ztna-no-token-mint'" <<<"$out" && got=deny || got="other: $out"; }
+  if [[ $got == "$want" ]]; then ok "$d ($want)"; else bad "$d: want $want, got $got ${out:0:300}"; fi
+}
+for ns in teknoir-ztna teknoir-media; do
+  for acct in wgm-0123456789 wgt-0123456789; do
+    tsecret "legacy-$acct-$RANDOM" $acct > "${TMP}/tsec.yaml"
+    for who in admin "${DC}" "${KUBELET}"; do secverdict "$who creates a token Secret for $acct in $ns" deny "$who" $ns "${TMP}/tsec.yaml"; done
+  done
+  tsecret "legacy-plain-$RANDOM" plain-sa > "${TMP}/tsec-plain.yaml"
+  secverdict "a token Secret for an unrelated account in $ns" allow admin $ns "${TMP}/tsec-plain.yaml"
+  tsecret "opaque-$RANDOM" wgm-0123456789 Opaque > "${TMP}/tsec-opaque.yaml"
+  secverdict "an Opaque Secret that names wgm- in $ns" allow admin $ns "${TMP}/tsec-opaque.yaml"
+done
+tsecret "legacy-hub-$RANDOM" wg-hub > "${TMP}/tsec-hub.yaml"
+secverdict "a kube-system controller creates a token Secret for wg-hub" allow "${RS_CTRL}" teknoir-ztna "${TMP}/tsec-hub.yaml"
 tokns "a wgm- account in an unrelated namespace is not affected" "${BACKSTAGE_API}" other wgm-0123456789 pass
 
 # --- the device-bound service accounts (wgt-*, wgm-*): device-controller and kube-system only
@@ -451,6 +471,16 @@ for who in "${BACKSTAGE_API}" "${HUB}" admin; do
 done
 if as "${DC}" create -n teknoir-media -f "${TMP}/media-deploy.yaml" >/dev/null 2>&1; then ok "allowed: device-controller creates a relay Deployment in teknoir-media"; else bad "device-controller denied a Deployment in teknoir-media"; fi
 if as "${RS_CTRL}" create -n teknoir-media -f "${TMP}/media-pod.yaml" >/dev/null 2>&1; then ok "allowed: the replicaset controller creates a relay pod"; else bad "replicaset controller denied a pod in teknoir-media"; fi
+wl deployment argo-relay > "${TMP}/media-argo.yaml"
+for who in "${ARGO}" "${STUNNER_OP}"; do
+  if out=$(as "$who" create -n teknoir-media -f "${TMP}/media-argo.yaml" 2>&1); then bad "should be denied: $who creates a Deployment in teknoir-media"; else
+    grep -q "ztna-workloads" <<<"$out" && ok "denied: $who creates a Deployment in teknoir-media" || bad "denied, but not by the policy: $out"; fi
+done
+printf 'apiVersion: v1\nkind: ReplicationController\nmetadata: {name: rc}\nspec:\n  replicas: 0\n  selector: {a: b}\n  template:\n    metadata: {labels: {a: b}}\n    spec:\n      containers: [{name: c, image: example.invalid/x}]\n' > "${TMP}/rc.yaml"
+for ns in teknoir-ztna teknoir-media; do
+  if out=$(as admin create -n $ns -f "${TMP}/rc.yaml" 2>&1); then bad "should be denied: cluster admin creates a ReplicationController in $ns"; else
+    grep -q "ztna-workloads" <<<"$out" && ok "denied: cluster admin creates a ReplicationController in $ns" || bad "rc denied, but not by the policy: $out"; fi
+done
 
 # --- Device annotations (ztna.teknoir.org/*): Backstage backend, device-controller, system:masters only
 "${KC[@]}" apply -f "${CHART}/../device-controller/crds/devices.yaml" >/dev/null

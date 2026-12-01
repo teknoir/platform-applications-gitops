@@ -14,7 +14,7 @@ does not keep a compromised UI out of the access policy.
                       - ConfigMaps labelled ztna.teknoir.org/revoked (or named ztna-revoked-*), the
                         revocation tombstones that keep a recreated Device off: only device-controller;
                       - the hub may write no other ConfigMap, the flags watcher only flags and org ones.
-  ztna-workloads:     pods and workload kinds (deployments, replicasets, statefulsets, daemonsets,
+  ztna-workloads:     pods and workload kinds (replicationcontrollers, deployments, replicasets, statefulsets, daemonsets,
                       jobs, cronjobs) in teknoir-ztna, stunner-system and teknoir-media are created and updated
                       only by ArgoCD's application controller, device-controller, the stunner
                       operator and kube-system / controller-manager identities (the replicaset and
@@ -34,7 +34,9 @@ does not keep a compromised UI out of the access policy.
                       leadership and with it the sessions.
   ztna-no-token-mint: serviceaccounts/token (TokenRequest) for wg-hub, wg-flags, the terminal
                       accounts (wgt-*) and the live-video accounts (wgm-*) in teknoir-ztna and
-                      teknoir-media only by the kubelet (system:node:*) and kube-system.
+                      teknoir-media only by the kubelet (system:node:*) and kube-system; a legacy
+                      token Secret for them (type kubernetes.io/service-account-token) only by
+                      kube-system.
   ztna-no-exec:       nobody may exec into, attach to, port-forward to or add ephemeral
                       containers to pods in teknoir-ztna, stunner-system and teknoir-media (the hub
                       holds the session keys in memory, stunnerd the TURN secret; a media relay
@@ -44,7 +46,9 @@ does not keep a compromised UI out of the access policy.
                       app.kubernetes.io/managed-by=device-controller, or annotated
                       ztna.teknoir.org/namespace|device) are created and changed only by
                       device-controller and kube-system. Their annotations are the hub's only
-                      binding of a delegated or media session to a device.
+                      binding of a delegated or media session to a device. Like every policy here
+                      it checks the username, so a cluster admin who impersonates device-controller
+                      or a kube-system account passes (break-glass below).
 
   ztna-backstage-identities: the Backstage service account may not create or change a User whose spec.email is
                       not a plain e-mail address (lower-cased: [a-z0-9._%+-]+@[a-z0-9.-]+, so no ':', space, quote,
@@ -257,7 +261,7 @@ spec:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
+        resources: ["pods", "replicationcontrollers"]
       - apiGroups: ["apps"]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
@@ -269,8 +273,11 @@ spec:
   variables:
     - name: user
       expression: request.userInfo.username
+    # teknoir-media holds only device-controller's relays: ArgoCD (whose projects may deploy
+    # third-party repos anywhere) and the stunner operator have nothing to create there.
     - name: allowedUsers
       expression: >-
+        request.namespace == '{{ $mediaNs }}' ? ['{{ include "ztna.controllerUser" . }}'] :
         ['{{ include "ztna.controllerUser" . }}'
         {{- range .Values.admission.workloadCreators }}, {{ . | squote }}{{ end }}]
     {{- if .Values.hub.leaderElection.enabled }}
@@ -315,7 +322,7 @@ spec:
         {{- if .Values.hub.leaderElection.enabled }} ||
         variables.hubRoleUpdate
         {{- end }}
-      message: "pods and workloads here are created and changed only by ArgoCD, device-controller, the stunner operator and the kube-system controllers (the wg-hub may only set its role label and deletion cost)"
+      message: "pods and workloads here are created and changed only by ArgoCD, device-controller, the stunner operator and the kube-system controllers (in teknoir-media: device-controller and kube-system only; the wg-hub may only set its role label and deletion cost)"
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -401,13 +408,29 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE"]
         resources: ["serviceaccounts/token"]
+      # A legacy token Secret (type kubernetes.io/service-account-token) gets a token that never
+      # expires from kube-controller-manager: the same mint by another route.
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["secrets"]
+  variables:
+    - name: account
+      expression: >-
+        request.resource.resource == 'secrets' ?
+          ((object.?type.orValue('') == 'kubernetes.io/service-account-token') ?
+            object.metadata.?annotations[?'kubernetes.io/service-account.name'].orValue('') : '') :
+          request.name
+    - name: guarded
+      expression: >-
+        variables.account in ['wg-hub', 'wg-flags'] || variables.account.startsWith('wgt-') || variables.account.startsWith('wgm-')
   validations:
     - expression: >-
-        !(request.name in ['wg-hub', 'wg-flags'] || request.name.startsWith('wgt-') || request.name.startsWith('wgm-')) ||
-        request.userInfo.username.startsWith('system:node:') ||
+        !variables.guarded ||
+        (request.resource.resource != 'secrets' && request.userInfo.username.startsWith('system:node:')) ||
         request.userInfo.username.startsWith('system:serviceaccount:kube-system:') ||
         request.userInfo.username.startsWith('system:kube-controller-manager')
-      message: "tokens for the ZTNA service accounts (wg-hub, wg-flags, wgt-*, wgm-*) are minted by the kubelet only"
+      message: "tokens for the ZTNA service accounts (wg-hub, wg-flags, wgt-*, wgm-*) are minted by the kubelet only (no token Secrets)"
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1

@@ -105,10 +105,11 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   A label or name on the old or the new object counts (relabelling does not escape).
   `ztna.teknoir.org/flags` or `ztna-flags-*` only by `system:serviceaccount:teknoir-ztna:wg-flags`, and the hub and the
   watcher write no ConfigMap of the other kinds.
-- `ztna-workloads`: CREATE and UPDATE of pods, deployments, replicasets, statefulsets, daemonsets, jobs and cronjobs in
+- `ztna-workloads`: CREATE and UPDATE of pods, replicationcontrollers, deployments, replicasets, statefulsets, daemonsets, jobs and cronjobs in
   `teknoir-ztna`, `stunner-system` and `teknoir-media` (the live-video relays) only by device-controller, ArgoCD's application controller, the stunner operator
   (`admission.workloadCreators` in values) and `system:serviceaccount:kube-system:*` / `system:kube-controller-manager` (the
-  replicaset and job controllers create the pods). A compromised UI can neither run its own pod as `wg-hub` nor patch the
+  replicaset and job controllers create the pods). In `teknoir-media` only device-controller and kube-system: ArgoCD and
+  the stunner operator have nothing to create there. A compromised UI can neither run its own pod as `wg-hub` nor patch the
   hub image.
   One carve-out (`hub.leaderElection.enabled`): `system:serviceaccount:teknoir-ztna:wg-hub` may UPDATE a pod of the hub
   (old labels `app.kubernetes.io/name=wg-hub` and `app.kubernetes.io/component=hub`, in `teknoir-ztna`), changing only
@@ -121,12 +122,14 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   leadership (impersonation stays the accepted risk below).
 - `ztna-no-token-mint`: TokenRequest (`serviceaccounts/token`) for `wg-hub`, `wg-flags`, the terminal accounts `wgt-*`
   and the live-video accounts `wgm-*`, in `teknoir-ztna` and `teknoir-media`, only by `system:node:*` (the kubelet's
-  projected tokens) and kube-system identities.
+  projected tokens) and kube-system identities; a legacy token Secret (type `kubernetes.io/service-account-token`) for
+  any of them only by kube-system (kube-controller-manager would fill in a token that never expires).
 - `ztna-delegate-accounts` (`admission.delegateAccounts.enabled`, default on): CREATE and UPDATE of a service account in
   `teknoir-ztna` or `teknoir-media` that is named `wgt-*` or `wgm-*` (also by `generateName`), labelled
   `app.kubernetes.io/managed-by=device-controller`, or annotated `ztna.teknoir.org/namespace` or
   `ztna.teknoir.org/device`, on the old or the new object, only by device-controller and kube-system identities
-  (system:masters included in the deny). Those annotations are the hub's only binding of a delegated (`wgt-`) or media
+  (system:masters is not exempt, but like every policy here it checks the username, so impersonating device-controller
+  or a kube-system account passes). Those annotations are the hub's only binding of a delegated (`wgt-`) or media
   (`wgm-`) session to a device. DELETE is not matched: it only ends the account's sessions, and device-controller makes
   the account again.
 - `ztna-device-annotations` (phase 2): on `devices.teknoir.org` CREATE and UPDATE, any add, change or removal of a

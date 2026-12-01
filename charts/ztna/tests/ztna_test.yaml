@@ -943,8 +943,8 @@ tests:
     template: templates/admission.yaml
     asserts:
       - matchRegex:
-          path: spec.validations[0].expression
-          pattern: "request.name.startsWith\\('wgm-'\\)"
+          path: spec.variables[1].expression
+          pattern: "variables.account.startsWith\\('wgm-'\\)"
         documentSelector:
           path: metadata.name
           value: ztna-no-token-mint
@@ -1118,7 +1118,7 @@ tests:
           pattern: "(?s)kube-controller-manager'\\) \\|\\|\\s+variables.hubRoleUpdate"
       - equal:
           path: spec.matchConstraints.resourceRules[0].resources
-          value: [pods]
+          value: [pods, replicationcontrollers]
 
   - it: renders no hub carve-out when leader election is off
     template: templates/admission.yaml
@@ -1209,9 +1209,15 @@ tests:
       - equal:
           path: spec.matchConstraints.resourceRules[0].resources
           value: [serviceaccounts/token]
+      - equal:
+          path: spec.matchConstraints.resourceRules[1].resources
+          value: [secrets]
+      - matchRegex:
+          path: spec.variables[1].expression
+          pattern: "'wg-hub', 'wg-flags'.*startsWith\\('wgt-'\\).*startsWith\\('wgm-'\\)"
       - matchRegex:
           path: spec.validations[0].expression
-          pattern: "'wg-hub', 'wg-flags'.*startsWith\\('wgt-'\\).*system:node:.*system:serviceaccount:kube-system:"
+          pattern: "(?s)!variables.guarded.*!= 'secrets' && .*system:node:.*system:serviceaccount:kube-system:"
 
   - it: serves the live status on 8082 for the Backstage service account
     template: templates/hub.yaml
