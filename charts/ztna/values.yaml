@@ -128,12 +128,27 @@ media:
     sourceOnDemandStartTimeout: 10s
     sourceOnDemandCloseAfter: 10s
     logLevel: info
-  # The design ships the isolation in a later release: on EKS it needs a CNI that enforces
-  # NetworkPolicy.
+  # Isolation of the relay pods (templates/media.yaml, NetworkPolicy media-relay): ingress only
+  # WHEP from the Backstage backend, metrics from metricsNamespace and ICE from the browser TURN
+  # dataplane; egress only DNS, istiod, the media dialers' RTSP and the browser TURN dataplane. On
+  # since 2026-12-01 (design step 5). No rule admits the kubelet: k3s' kube-router accepts traffic
+  # from the pod's own node, so probes pass. On EKS it needs a CNI that enforces NetworkPolicy and
+  # lets kubelet probes through (check before turning it on there).
   networkPolicy:
-    enabled: false
-    # Where Prometheus runs (it scrapes the relay's metrics on 9998).
+    enabled: true
+    # Where Prometheus runs: the Istio-merged scrape on 15020 (PodMonitor custom-envoy-stats-monitor)
+    # and mediamtx's own 9998 (only reachable once device-controller ztna.media metricsPrincipals
+    # admits a scraper in the relay AuthorizationPolicy).
     metricsNamespace: teknoir-system
+    # The Backstage backend pods that proxy WHEP (namespace teknoir-system); the relay
+    # AuthorizationPolicy admits only their service account.
+    # Helm merges maps: to drop a default label, set it to null.
+    whepPodLabels:
+      app: backstage-api
+    # The browser TURN dataplane pods in stunner-system (the label the STUNner operator sets;
+    # charts/stunner browser.name). Not the device gateway teknoir-turn.
+    turnPodLabels:
+      stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
 
 # Who writes the access policy (admission policy, RBAC). device-controller's service account
 # is charts/device-controller serviceAccount.name in the namespace of that Application.
