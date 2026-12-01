@@ -39,6 +39,11 @@ spec:
       port: 8080
       protocol: TCP
       targetPort: 8080
+    # The portal's CLEAR_CAMERA listener: never route a VirtualService to it (authpolicy.yaml).
+    - name: http-ws-internal
+      port: 8081
+      protocol: TCP
+      targetPort: 8081
   selector:
     app.kubernetes.io/name: observatory-wss-mqtt
     app.kubernetes.io/instance: observatory-wss-mqtt
