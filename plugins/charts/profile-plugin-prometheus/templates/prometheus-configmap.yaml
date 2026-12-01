@@ -121,14 +121,18 @@ data:
             annotations:
               summary: "High memory usage on Node {{ `{{ $labels.name }}` }} - {{ `{{ $labels.device_id }}` }}"
               description: "Node {{ `{{ $labels.name }}` }} - {{ `{{ $labels.device_id }}` }} memory usage has been over 90% of its allocatable capacity for 15 minutes."
-          # Over 75% used only counts when less than 20 GB is left: a large disk at 80% still has
-          # hundreds of GB free. Over 90% used always counts.
+          # Fires when the kubelet's image garbage collection cannot keep up, not before it starts.
+          # The kubelet removes unused images above 85% used (image-gc-high-threshold; tnctl installs
+          # set 70%), so a small disk at 75-85% is normal and cleans itself up. Over 85% only counts
+          # when less than 20 GB is left (a large disk at 86% still has hundreds of GB free); under
+          # 3 GB free or over 90% used always counts. 10 minutes covers one kubelet GC pass (5 min).
           - alert: LowDiskSpace
             expr: |
-              (node_storage_usage / node_storage_capacity > 0.75
+              (node_storage_usage / node_storage_capacity > 0.85
                 and (node_storage_capacity - node_storage_usage) < 20e9)
               or node_storage_usage / node_storage_capacity > 0.9
-            for: 1m
+              or (node_storage_capacity - node_storage_usage) < 3e9
+            for: 10m
             labels:
               alert_type: disk_space
               severity: warning
