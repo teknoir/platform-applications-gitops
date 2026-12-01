@@ -266,7 +266,7 @@ brokers the sessions; this chart owns the parts that are not per device:
 | `Namespace teknoir-media` | `istio-injection: enabled`, kept on removal (`Prune=false,Delete=false`), like `teknoir-ztna` |
 | `ConfigMap wg-media-relay` | the one static `mediamtx.yml`: WebRTC/WHEP `:8889`, ICE UDP `:8189`, metrics `:9998`, everything else off. One path `~^(wgm-[0-9a-f]{20})/<camera>$` whose source is `teknoir-ztna/<wgm-hash>:8554/<camera>`, on demand (`media.relay.*`: `maxReaders`, both on-demand timeouts, `logLevel`) |
 | `Service wg-media-relays` | headless (`clusterIP: None`, `publishNotReadyAddresses: true`), selector `ztna.teknoir.org/component=media-relay`, UDP `8189` `webrtc-ice`: the only backend of the browser TURN gateway (`charts/stunner browser.enabled`) |
-| `NetworkPolicy media-relay` | only with `media.networkPolicy.enabled` (a later release: on EKS it needs a CNI that enforces it) |
+| `NetworkPolicy media-relay` | with `media.networkPolicy.enabled` (on by default since 2026-12-01; on EKS it needs a CNI that enforces it): ingress WHEP `8889` from teknoir-system, metrics `9998` from `metricsNamespace`, ICE UDP `8189` from stunner-system, Istio probe ports `15020`/`15021`; egress DNS, istiod `15012`, RTSP `8554` to the media dialers in teknoir-ztna, UDP to stunner-system |
 
 The relay pods themselves (ServiceAccount, Deployment, Service, AuthorizationPolicy, one set per device) are created by
 device-controller (`charts/device-controller ztna.media`, `plugin_wireguard/media.go`), not here. A relay holds no

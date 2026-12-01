@@ -157,9 +157,24 @@ tests:
     template: templates/media.yaml
     set:
       media.enabled: true
+      media.networkPolicy.enabled: false
     asserts:
       - hasDocuments:
           count: 3
+
+  - it: renders the relay NetworkPolicy by default (design step 5)
+    template: templates/media.yaml
+    set:
+      media.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: metadata.name
+          value: media-relay
+        documentSelector:
+          path: kind
+          value: NetworkPolicy
 
   - it: renders the relay NetworkPolicy only with media.networkPolicy.enabled
     template: templates/media.yaml

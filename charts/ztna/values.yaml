@@ -128,10 +128,12 @@ media:
     sourceOnDemandStartTimeout: 10s
     sourceOnDemandCloseAfter: 10s
     logLevel: info
-  # The design ships the isolation in a later release: on EKS it needs a CNI that enforces
-  # NetworkPolicy.
+  # Isolation of the relay pods (templates/media.yaml, NetworkPolicy media-relay): ingress only
+  # WHEP from teknoir-system, metrics from metricsNamespace, ICE from stunner-system and the Istio
+  # probe ports; egress only DNS, istiod, the media dialers' RTSP and stunner-system. On since
+  # 2026-12-01 (design step 5); on EKS it needs a CNI that enforces NetworkPolicy.
   networkPolicy:
-    enabled: false
+    enabled: true
     # Where Prometheus runs (it scrapes the relay's metrics on 9998).
     metricsNamespace: teknoir-system
 
