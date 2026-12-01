@@ -10,11 +10,16 @@ set:
 tests:
   # --- media (plans/nvr-webrtc-cloud-design.md): the relay namespace, its static mediamtx config, the
   # headless Service the browser TURN gateway routes to, and the separate NetworkPolicy switch.
-  - it: renders no media objects while media.enabled is false
+  - it: renders only the kept namespace while media.enabled is false (so the controller can clean up)
     template: templates/media.yaml
     asserts:
       - hasDocuments:
-          count: 0
+          count: 1
+      - isKind:
+          of: Namespace
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: Prune=false,Delete=false
 
   - it: labels the media namespace for the mesh and keeps it on removal
     template: templates/media.yaml
