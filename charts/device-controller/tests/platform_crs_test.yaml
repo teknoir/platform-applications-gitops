@@ -156,13 +156,13 @@ tests:
       - equal: {path: 'metadata.labels.site', value: karlstad}
       - matchRegex: {path: 'spec.device', pattern: '^(orin-agx-32gb-se|rpi4-white-se|rtx2000-ada-128gb-se|orin-agx-64gb-se)$'}
 
-  - it: pins vision-station-01's apps to the commit with the ROS 2 humanoid camera and its NVR (91b61e7)
+  - it: pins vision-station-01's apps to the commit with the ROS 2 humanoid camera, its NVR and rtdetr-only Triton (f03bf6e)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
-      - equal: {path: 'spec.applications[0].revision', value: 91b61e70bd15ae085a4a19e7c32b8f3a3334eb72}
+      - equal: {path: 'spec.applications[0].revision', value: f03bf6e71c8d12874c593e32fa42e9069b635176}
 
   - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
     templates:

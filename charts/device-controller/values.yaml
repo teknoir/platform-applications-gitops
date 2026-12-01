@@ -484,7 +484,7 @@ platformRobots:
       applications:
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 91b61e70bd15ae085a4a19e7c32b8f3a3334eb72
+          revision: f03bf6e71c8d12874c593e32fa42e9069b635176
       device: rtx2000-ada-128gb-se
       nodes:
         - nodeName: teknoir-master
