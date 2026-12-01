@@ -190,6 +190,8 @@ tests:
         documentSelector: {path: metadata.name, value: vision-station-01}
       - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
         documentSelector: {path: metadata.name, value: vision-station-02}
+      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
+        documentSelector: {path: metadata.name, value: mobile-01}
 
   - it: leaves the robots with NVR cameras out of the mock cameras and vision
     templates:

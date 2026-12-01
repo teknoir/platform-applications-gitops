@@ -444,6 +444,7 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: jetson-orin
+      teknoir.org/cameras: nvr
       site: karlstad
     spec:
       applications:
