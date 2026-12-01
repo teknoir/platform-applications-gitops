@@ -106,12 +106,13 @@ spec:
       protocol: UDP
 {{- if $np.enabled }}
 ---
-# Isolation of the relays (plans/nvr-webrtc-cloud-design.md, "NetworkPolicy and egress limits": a
-# separate switch, shipped later; on EKS it needs a CNI that enforces NetworkPolicy). Ingress: the
-# WHEP port from the Backstage backend's namespace, metrics from Prometheus' namespace, ICE from
-# the browser TURN gateway, and the Istio probe ports (15020 rewritten app probes, 15021) from the kubelet (no from: the node). Egress:
-# DNS, istiod (the sidecar), RTSP to exactly the media dialers of the same namespace, and the UDP
-# replies to the STUNner dataplane.
+# Isolation of the relays (plans/nvr-webrtc-cloud-design.md, "NetworkPolicy and egress limits": its
+# own switch, design step 5). Ingress: WHEP 8889 from the Backstage backend pods, metrics (mediamtx
+# 9998 and the Istio-merged 15020) from Prometheus' namespace, ICE UDP 8189 from the browser TURN
+# dataplane pods. No rule admits the kubelet: k3s' kube-router accepts traffic from the pod's own
+# node, so the rewritten app probe (15020) and the sidecar's 15021 pass; on EKS check the CNI first.
+# Egress: DNS, istiod (the sidecar's xDS and CA), RTSP to exactly the media dialers in teknoir-ztna,
+# and UDP to the browser TURN dataplane pods (ICE checks to its relay addresses).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -131,6 +132,9 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: teknoir-system
+          podSelector:
+            matchLabels:
+              {{- toYaml ($np.whepPodLabels | default (dict "app" "backstage-api")) | nindent 14 }}
       ports:
         - protocol: TCP
           port: 8889
@@ -141,18 +145,18 @@ spec:
       ports:
         - protocol: TCP
           port: 9998
+        - protocol: TCP
+          port: 15020
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: stunner-system
+          podSelector:
+            matchLabels:
+              {{- toYaml ($np.turnPodLabels | default (dict "stunner.l7mp.io/related-gateway-name" "teknoir-turn-browser")) | nindent 14 }}
       ports:
         - protocol: UDP
           port: 8189
-    - ports:
-        - protocol: TCP
-          port: 15020
-        - protocol: TCP
-          port: 15021
   egress:
     - to:
         - namespaceSelector:
@@ -184,6 +188,9 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: stunner-system
+          podSelector:
+            matchLabels:
+              {{- toYaml ($np.turnPodLabels | default (dict "stunner.l7mp.io/related-gateway-name" "teknoir-turn-browser")) | nindent 14 }}
       ports:
         - protocol: UDP
 {{- end }}
