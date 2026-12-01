@@ -450,7 +450,7 @@ platformRobots:
       applications:
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 264c7fca6f18bd2a33f20049f9df4dc3915038b7
+          revision: e24888b618dffb6754fc652b862e691dbaf302b5
       device: orin-agx-32gb-se
       nodes:
         - nodeName: teknoir-master
@@ -484,7 +484,7 @@ platformRobots:
       applications:
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: f03bf6e71c8d12874c593e32fa42e9069b635176
+          revision: e24888b618dffb6754fc652b862e691dbaf302b5
       device: rtx2000-ada-128gb-se
       nodes:
         - nodeName: teknoir-master
@@ -501,7 +501,7 @@ platformRobots:
       applications:
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 3c9b9a82084e39f963f0c78cbb260adb2003cdd2
+          revision: e24888b618dffb6754fc652b862e691dbaf302b5
       device: orin-agx-64gb-se
       nodes:
         - nodeName: vision-station-02-vision
