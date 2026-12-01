@@ -171,7 +171,7 @@ tests:
     asserts:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
-      - equal: {path: 'spec.applications[0].revision', value: 3f097a094244c70f48b207fc907cc7fdc2462464}
+      - equal: {path: 'spec.applications[0].revision', value: 3c9b9a82084e39f963f0c78cbb260adb2003cdd2}
 
   - it: labels the robots with real NVR cameras, so they get no mock cameras
     templates:
