@@ -53,6 +53,20 @@ spec:
             - name: APP_CONFIG_teknoir_fleet_classicUrl
               value: {{ .Values.fleet.classicUrl | quote }}
             {{- end }}
+            {{- with (.Values.fleet).live }}
+            {{- if .enabled }}
+            - name: APP_CONFIG_teknoir_fleet_live_enabled
+              value: "true"
+            {{- if gt (int (.idleAfterMinutes | default 0)) 0 }}
+            - name: APP_CONFIG_teknoir_fleet_live_idleAfterMinutes
+              value: {{ .idleAfterMinutes | quote }}
+            {{- end }}
+            {{- if gt (int (.maxTiles | default 0)) 0 }}
+            - name: APP_CONFIG_teknoir_fleet_live_maxTiles
+              value: {{ .maxTiles | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             - name: LOG_LEVEL
               value: {{ .Values.config.logLevel | quote }}
             - name: PROMETHEUS_URL

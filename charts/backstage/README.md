@@ -20,6 +20,11 @@ returns it with the device credentials, so `tnctl bootstrap` writes the device's
 flags. Get on that Secret by name only, in the namespace it lives in (which need not be the release
 namespace), never list or watch.
 
+Live video on the fleet pages (`fleet.live`, plans/nvr-webrtc-cloud-design.md) is off by default: with
+`fleet.live.enabled` the frontend turns tiles live and the backend hands the browser a WHEP URL
+(`fleet.live.relayUrlTemplate`, empty = the in-cluster `<name>.teknoir-media` relay), and it needs
+`ztna.enabled` because the hub mints the browser's TURN credentials.
+
 profile-controller binds the teamspace ClusterRole with a RoleBinding `teknoir-portal` in every teamspace it owns
 (`config.portal` in charts/profile-controller: `serviceAccounts`, `clusterRole`). With `config.portal` empty nothing is
 bound and the service account has no rights in teamspaces. A new Backstage call to a new resource needs a rule here

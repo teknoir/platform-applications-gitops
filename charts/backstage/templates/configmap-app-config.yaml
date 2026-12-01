@@ -86,6 +86,34 @@ data:
 {{- $mirror := $fleet.registryMirror | default dict }}
 {{- $mirrorSecret := $mirror.secret | default dict }}
 {{- $mirrorHost := $mirror.host | default "" | trim | lower }}
+{{- /* Live video (fleet.live): validate at render time, as for registryMirror, so a bad value fails here
+       instead of in the running backend or in a browser that cannot connect. */}}
+{{- $live := $fleet.live | default dict }}
+{{- if $live.enabled }}
+{{- if not (.Values.ztna).enabled }}
+{{- fail "fleet.live.enabled: live video needs ztna.enabled: the hub mints the browser TURN credentials" }}
+{{- end }}
+{{- end }}
+{{- $idle := $live.idleAfterMinutes | default 0 }}
+{{- if or (ne (toString (atoi (toString $idle))) (toString $idle)) (lt (atoi (toString $idle)) 0) (gt (atoi (toString $idle)) 1440) }}
+{{- fail (printf "fleet.live.idleAfterMinutes must be an integer 0..1440 (0 = the frontend default, 10), not %v" $idle) }}
+{{- end }}
+{{- $tiles := $live.maxTiles | default 0 }}
+{{- if or (ne (toString (atoi (toString $tiles))) (toString $tiles)) (lt (atoi (toString $tiles)) 0) (gt (atoi (toString $tiles)) 64) }}
+{{- fail (printf "fleet.live.maxTiles must be an integer 0..64 (0 = the frontend default, 16), not %v" $tiles) }}
+{{- end }}
+{{- $relay := $live.relayUrlTemplate | default "" | trim }}
+{{- if $relay }}
+{{- if not (or (hasPrefix "http://" $relay) (hasPrefix "https://" $relay)) }}
+{{- fail (printf "fleet.live.relayUrlTemplate must start with http:// or https://, not %q" $relay) }}
+{{- end }}
+{{- if not (hasSuffix "/whep" $relay) }}
+{{- fail (printf "fleet.live.relayUrlTemplate must end with /whep (the WHEP endpoint), not %q" $relay) }}
+{{- end }}
+{{- if not (and (contains "{name}" $relay) (contains "{camera}" $relay)) }}
+{{- fail (printf "fleet.live.relayUrlTemplate must contain both {name} and {camera}, not %q" $relay) }}
+{{- end }}
+{{- end }}
 {{- if $mirrorHost }}
 {{- /* The backend's own check (registryMirror.ts): it refuses to start on a bad host, so fail at render time instead.
        DNS labels with an optional port 1-65535; never "none" (tnctl reads that as "remove the registries.yaml"). */}}
@@ -97,10 +125,14 @@ data:
 {{- fail (printf "fleet.registryMirror.host must be a host name such as harbor.teknoir.cloud with an optional port 1-65535 (no scheme or path, not none), not %q" $mirror.host) }}
 {{- end }}
 {{- end }}
-{{- if or $fleet.prometheusUrlTemplate $access.enabled $mirrorHost }}
+{{- if or $fleet.prometheusUrlTemplate $access.enabled $mirrorHost $relay }}
       fleet:
 {{- with $fleet.prometheusUrlTemplate }}
         prometheusUrlTemplate: {{ . | quote }}
+{{- end }}
+{{- with $relay }}
+        live:
+          relayUrlTemplate: {{ . | quote }}
 {{- end }}
 {{- if $mirrorHost }}
         # Device credentials carry the teamspace's Harbor pull-through cache (plans/harbor-proxy-staging.md
