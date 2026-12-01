@@ -156,13 +156,13 @@ tests:
       - equal: {path: 'metadata.labels.site', value: karlstad}
       - matchRegex: {path: 'spec.device', pattern: '^(orin-agx-32gb-se|rpi4-white-se|rtx2000-ada-128gb-se|orin-agx-64gb-se)$'}
 
-  - it: pins the Robot apps to nextgen's head as of the move (1ea24b5f)
+  - it: pins vision-station-01's apps to the commit with its Observatory pipeline (0d8caa2)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
-      - equal: {path: 'spec.applications[0].revision', value: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742}
+      - equal: {path: 'spec.applications[0].revision', value: 0d8caa206f56d070ddb4be2c9051184551fb0df1}
 
   - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
     templates:
