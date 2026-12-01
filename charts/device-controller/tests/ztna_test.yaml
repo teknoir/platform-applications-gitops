@@ -32,6 +32,7 @@ tests:
     set:
       ztna.enabled: true
       ztna.attestorEnabled: false
+      ztna.media.enabled: false
       ztna.gatewayImage: "ghcr.io/teknoir/wg-gateway:sha-0000000c@sha256:4444444444444444444444444444444444444444444444444444444444444444"
     asserts:
       - equal:
@@ -246,10 +247,20 @@ tests:
     template: templates/configmap.yaml
     set:
       ztna.enabled: true
+      ztna.media.enabled: false
     asserts:
       - notMatchRegex:
           path: data.ZTNA
           pattern: '"media"'
+
+  - it: turns media on with the pinned mediamtx relay in the committed values
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+    asserts:
+      - matchRegex:
+          path: data.ZTNA
+          pattern: '"media":\{"enabled":true,"metricsPrincipals":\[\],"relayImage":"bluenviron/mediamtx:1\.21\.4@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc","relayNamespace":"teknoir-media"'
 
   - it: renders the media block of the ZTNA JSON when enabled
     template: templates/configmap.yaml
@@ -287,6 +298,7 @@ tests:
     set:
       ztna.enabled: true
       ztna.media.enabled: true
+      ztna.media.relayImage: ""
     asserts:
       - failedTemplate:
           errorPattern: "ztna.media.relayImage is required"

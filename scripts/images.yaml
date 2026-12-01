@@ -389,3 +389,14 @@ images:
     repository: registry
     poll: null
     note: "third party; the bot computer own registry"
+
+  - component: mediamtx
+    group: null
+    pins_file: null
+    values_file: charts/device-controller/values.yaml
+    chart: device-controller
+    key_path: ztna.media.relayImage
+    style: ref
+    repository: bluenviron/mediamtx
+    poll: null
+    note: "third party; the per-device media relay in teknoir-media, the same digest as the nvr chart (robot-charts nvr live.relay)"
