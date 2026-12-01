@@ -449,7 +449,7 @@ platformRobots:
       applications:
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
+          revision: 264c7fca6f18bd2a33f20049f9df4dc3915038b7
       device: orin-agx-32gb-se
       nodes:
         - nodeName: teknoir-master

@@ -173,6 +173,15 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
       - equal: {path: 'spec.applications[0].revision', value: 3c9b9a82084e39f963f0c78cbb260adb2003cdd2}
 
+  - it: runs the NVR, Triton and Observatory pipeline on mobile-01 (camera on its Raspberry Pi)
+    templates:
+      - templates/platform-robots.yaml
+    documentSelector: {path: metadata.name, value: mobile-01}
+    asserts:
+      - equal: {path: spec.type, value: mobile-robot}
+      - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
+      - equal: {path: 'spec.applications[0].revision', value: 264c7fca6f18bd2a33f20049f9df4dc3915038b7}
+
   - it: labels the robots with real NVR cameras, so they get no mock cameras
     templates:
       - templates/platform-robots.yaml
