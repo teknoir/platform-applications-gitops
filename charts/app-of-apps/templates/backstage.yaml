@@ -37,6 +37,13 @@ spec:
           value: "true"
         - name: fleet.access.writes
           value: "true"
+        # Live camera video over WebRTC in the fleet pages (plans/nvr-webrtc-cloud-design.md step 4): WHEP through
+        # each device's media relay in teknoir-media and browser TURN credentials from the hub. Only in this release:
+        # the relays' AuthorizationPolicy (charts/device-controller ztna.media.viewerPrincipals) and the hub's
+        # turn_browser route admit only SA backstage-api. Kill switch: remove these lines (tiles fall back to
+        # websocket frames).
+        - name: fleet.live.enabled
+          value: "true"
 {{- if (.Values.teknoirbot).enabled }}
         # TeknoirBots: the Bots page and the device Desktop tab (charts/backstage teknoirBots). Only in this release:
         # it runs as SA backstage-api, the bot fence's portal identity (charts/teknoirbot-controller
