@@ -10,6 +10,8 @@ tests:
   # off by default. The device gateway teknoir-turn and its wg-hub route must not change.
   - it: renders nothing new while browser.enabled is false
     template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: false
     asserts:
       - hasDocuments:
           count: 0

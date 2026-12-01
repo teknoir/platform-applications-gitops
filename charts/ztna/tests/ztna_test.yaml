@@ -719,6 +719,8 @@ tests:
 
   - it: lets the hub read the TURN secret by name only, in the STUNner namespace
     template: templates/rbac.yaml
+    set:
+      turn.browser.enabled: false
     asserts:
       - hasDocuments:
           count: 12
@@ -1602,6 +1604,8 @@ tests:
   # Secret. Off by default: the deployment and the role above are unchanged.
   - it: adds no browser TURN env while turn.browser.enabled is false
     template: templates/hub.yaml
+    set:
+      turn.browser.enabled: false
     documentSelector:
       path: kind
       value: Deployment
@@ -1609,12 +1613,15 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: TURN_BROWSER_URLS}
+          any: true
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: TURN_BROWSER_SECRET_REF}
+          any: true
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: TURN_BROWSER_TTL}
+          any: true
 
   - it: configures the browser TURN minter only with turn.browser.enabled
     template: templates/hub.yaml

@@ -20,7 +20,7 @@ gateway:
 # charts/ztna (namespace teknoir-media). Off: no browser objects, and teknoir-turn/wg-hub stay
 # byte-identical. The Secret is NOT in Git: rotating stunner-auth-secret must not touch it.
 browser:
-  enabled: false
+  enabled: true
   gatewayClass: stunner-browser-gatewayclass
   gatewayConfig: stunner-browser-gatewayconfig
   name: teknoir-turn-browser
