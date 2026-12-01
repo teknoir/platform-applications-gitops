@@ -333,6 +333,7 @@ platformDeviceApplicationSets:
           operator: In
           values:
             - vision-station
+            - vision-station-jetson
             - mobile-robot
     applications:
       - node_role: vision
@@ -408,8 +409,27 @@ platformRobotTypes:
           labels:
             teknoir.org/gpu: nvidia
           role: vision
+  # vision-station on a Jetson AGX Orin (JetPack 6.2, L4T R36.5): the arm64 NVR, Triton from DeepStream 7.1.
+  # hardware is the Device hardware label of such a board.
+  - name: vision-station-jetson
+    namespace: teknoir-demo
+    spec:
+      capabilities:
+        - vision
+        - nvr
+        - recording
+      description: Fixed station that runs vision models and records cameras (NVR) on a Jetson AGX Orin
+      displayName: Vision station (Jetson)
+      nodes:
+        - description: Jetson AGX Orin for vision models, the NVR and recordings
+          hardware: nv-jetson-agx-orin-devkit-64Gb-l4tr36.5.0
+          k3s: server
+          labels:
+            teknoir.org/gpu: jetson
+          role: vision
 # Robots every install gets (templates/platform-robots.yaml), same shape; spec.type names a RobotType.
-# The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24, no own apps).
+# The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24; the lab-robot NVR,
+# Triton and demo camera since 2026-12-01).
 # teknoir.org/hw-class (CI v4 P8.5): the hardware class of the Robot's device. device-controller copies Robot labels
 # onto the Device, and the class DAS (gpu-jetson, gpu-nvidia) select on it. Classes: jetson-orin, nvidia-rtx, raspberry-pi.
 platformRobots:
@@ -468,8 +488,12 @@ platformRobots:
       gpu: jetson
       site: karlstad
     spec:
+      applications:
+        - path: robots/vision-station-02
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+          revision: 3f097a094244c70f48b207fc907cc7fdc2462464
       device: orin-agx-64gb-se
       nodes:
         - nodeName: vision-station-02-vision
           role: vision
-      type: vision-station
+      type: vision-station-jetson
