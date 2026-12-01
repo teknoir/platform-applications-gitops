@@ -103,7 +103,7 @@ turn:
   # infra/scripts/gen-stunner-auth-secret.sh --context <ctx> --name stunner-browser-auth-secret.
   # Rotate it separately from stunner-auth-secret (which resets every device tunnel).
   browser:
-    enabled: false
+    enabled: true
     secretName: stunner-browser-auth-secret
     # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty: one server,
     # turn:turn.<domain>:<port>?transport=udp (port = the Gateway teknoir-turn-browser, charts/stunner
@@ -121,7 +121,7 @@ turn:
 # The admission policies cover teknoir-media and the wgm- accounts whether media is on or off
 # (templates/admission.yaml: token mint, exec, workloads, ztna-delegate-accounts).
 media:
-  enabled: false
+  enabled: true
   relay:
     # Readers one relay path serves at once (one RTSP/TCP connection per watched camera).
     maxReaders: 16

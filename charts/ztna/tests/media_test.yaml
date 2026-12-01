@@ -12,6 +12,8 @@ tests:
   # headless Service the browser TURN gateway routes to, and the separate NetworkPolicy switch.
   - it: renders only the kept namespace while media.enabled is false (so the controller can clean up)
     template: templates/media.yaml
+    set:
+      media.enabled: false
     asserts:
       - hasDocuments:
           count: 1
