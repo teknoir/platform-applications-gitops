@@ -106,7 +106,7 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   `ztna.teknoir.org/flags` or `ztna-flags-*` only by `system:serviceaccount:teknoir-ztna:wg-flags`, and the hub and the
   watcher write no ConfigMap of the other kinds.
 - `ztna-workloads`: CREATE and UPDATE of pods, deployments, replicasets, statefulsets, daemonsets, jobs and cronjobs in
-  `teknoir-ztna` and `stunner-system` only by device-controller, ArgoCD's application controller, the stunner operator
+  `teknoir-ztna`, `stunner-system` and `teknoir-media` (the live-video relays) only by device-controller, ArgoCD's application controller, the stunner operator
   (`admission.workloadCreators` in values) and `system:serviceaccount:kube-system:*` / `system:kube-controller-manager` (the
   replicaset and job controllers create the pods). A compromised UI can neither run its own pod as `wg-hub` nor patch the
   hub image.
@@ -119,8 +119,16 @@ Backstage's service account can write Devices and Users in every teamspace, so R
 - `ztna-hub-lease`: the Lease `wg-hub` (`hub.leaderElection.lease`) is created, updated and deleted only by the wg-hub
   service account (and by namespace teardown); the hub writes no other Lease. Backstage's `teknoir-admin` cannot take the
   leadership (impersonation stays the accepted risk below).
-- `ztna-no-token-mint`: TokenRequest (`serviceaccounts/token`) for `wg-hub`, `wg-flags` and the terminal accounts `wgt-*`
-  only by `system:node:*` (the kubelet's projected tokens) and kube-system identities.
+- `ztna-no-token-mint`: TokenRequest (`serviceaccounts/token`) for `wg-hub`, `wg-flags`, the terminal accounts `wgt-*`
+  and the live-video accounts `wgm-*`, in `teknoir-ztna` and `teknoir-media`, only by `system:node:*` (the kubelet's
+  projected tokens) and kube-system identities.
+- `ztna-delegate-accounts` (`admission.delegateAccounts.enabled`, default on): CREATE and UPDATE of a service account in
+  `teknoir-ztna` or `teknoir-media` that is named `wgt-*` or `wgm-*` (also by `generateName`), labelled
+  `app.kubernetes.io/managed-by=device-controller`, or annotated `ztna.teknoir.org/namespace` or
+  `ztna.teknoir.org/device`, on the old or the new object, only by device-controller and kube-system identities
+  (system:masters included in the deny). Those annotations are the hub's only binding of a delegated (`wgt-`) or media
+  (`wgm-`) session to a device. DELETE is not matched: it only ends the account's sessions, and device-controller makes
+  the account again.
 - `ztna-device-annotations` (phase 2): on `devices.teknoir.org` CREATE and UPDATE, any add, change or removal of a
   `ztna.teknoir.org/*` annotation (wireguard enable, approved identity, trusted host key, compromised and health flags,
   reenroll) is denied unless the user is the Backstage backend (`system:serviceaccount:teknoir-system:backstage-api`,
@@ -128,8 +136,8 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   `default-editor`, which can edit Devices and would otherwise bypass the Backstage admin gate. Other annotations and
   DELETE are unaffected, and so is the status subresource. Unlike the other policies, `system:masters` is exempt here.
 - `ztna-no-exec`: no `pods/exec`, `pods/attach`, `pods/portforward` CONNECT and no `pods/ephemeralcontainers`
-  update in `teknoir-ztna` and `stunner-system`, for anyone (system:masters included; the hub holds session keys in
-  memory and stunnerd the TURN secret).
+  update in `teknoir-ztna`, `stunner-system` and `teknoir-media`, for anyone (system:masters included; the hub holds
+  session keys in memory, stunnerd the TURN secret, and a media relay parses device RTSP and browser WebRTC).
 - **ArgoCD is not blocked.** The policy and identity ConfigMaps are written at runtime, not by Git, and the chart
   renders no ConfigMap. **Namespace teardown**: the namespace controller deletes the ConfigMaps as itself, so DELETE is
   allowed while the namespace is `Terminating`. The Namespace itself carries `Prune=false,Delete=false`, so removing the

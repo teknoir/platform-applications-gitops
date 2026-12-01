@@ -68,6 +68,7 @@ as() { local u=$1; shift; "${KC[@]}" --as "$u" --as-group system:authenticated "
 
 "${KC[@]}" create namespace teknoir-ztna >/dev/null
 "${KC[@]}" create namespace stunner-system >/dev/null
+"${KC[@]}" create namespace teknoir-media >/dev/null
 "${KC[@]}" create namespace other >/dev/null
 
 # The chart's admission objects only (no image needed for these templates).
@@ -283,7 +284,9 @@ denied "the hub creates a hub-labelled pod" "${HUB}" "${TMP}/hubpod-new.yaml"
 as "${ARGO}" patch pod hubpod -n teknoir-ztna --type merge -p "{\"metadata\":{\"labels\":{\"$ROLE\":\"standby\"}}}" >/dev/null
 
 # --- TokenRequest for the ZTNA service accounts
-for sa in wg-hub wg-flags wgt-0123456789 plain-sa; do "${KC[@]}" create serviceaccount "$sa" -n teknoir-ztna >/dev/null 2>&1 || true; done
+for sa in wg-hub wg-flags plain-sa; do "${KC[@]}" create serviceaccount "$sa" -n teknoir-ztna >/dev/null 2>&1 || true; done
+# wgt-/wgm- accounts are device-controller's (ztna-delegate-accounts denies even a cluster admin)
+as "${DC}" create serviceaccount wgt-0123456789 -n teknoir-ztna >/dev/null
 tok() { # description user sa want(deny|pass)
   local d=$1 u=$2 sa=$3 want=$4 out got
   out=$(as "$u" create token "$sa" -n teknoir-ztna 2>&1 || true)
@@ -299,6 +302,73 @@ for sa in wg-hub wg-flags wgt-0123456789; do
   tok "a kube-system controller mints a token for $sa" "${RS_CTRL}" $sa pass
 done
 tok "backstage-api mints a token for an unrelated service account" "${BACKSTAGE_API}" plain-sa pass
+# the live-video accounts: the dialer (wgm- in teknoir-ztna) and the relay (wgm- in teknoir-media)
+as "${DC}" create serviceaccount wgm-0123456789 -n teknoir-ztna >/dev/null
+for sa in wgm-0123456789 wgt-0123456789; do as "${DC}" create serviceaccount "$sa" -n teknoir-media >/dev/null; done
+"${KC[@]}" create serviceaccount plain-sa -n teknoir-media >/dev/null
+tokns() { # description user namespace sa want(deny|pass)
+  local d=$1 u=$2 ns=$3 sa=$4 want=$5 out got
+  out=$(as "$u" create token "$sa" -n "$ns" 2>&1 || true)
+  if grep -q "ValidatingAdmissionPolicy 'ztna-no-token-mint'" <<<"$out"; then got=deny; elif grep -qi "forbidden\|denied" <<<"$out"; then got="other: $out"; else got=pass; fi
+  if [[ $got == "$want" ]]; then ok "$d ($want)"; else bad "$d: want $want, got $got"; fi
+}
+for ns in teknoir-ztna teknoir-media; do
+  for who in "${BACKSTAGE_API}" admin "${DC}" "${HUB}"; do
+    tokns "$who mints a token for wgm- in $ns" "$who" $ns wgm-0123456789 deny
+  done
+  tokns "the kubelet mints a token for wgm- in $ns" "${KUBELET}" $ns wgm-0123456789 pass
+done
+tokns "backstage-api mints a token for wgt- in teknoir-media" "${BACKSTAGE_API}" teknoir-media wgt-0123456789 deny
+tokns "backstage-api mints a token for an unrelated account in teknoir-media" "${BACKSTAGE_API}" teknoir-media plain-sa pass
+"${KC[@]}" create serviceaccount wgm-0123456789 -n other >/dev/null
+tokns "a wgm- account in an unrelated namespace is not affected" "${BACKSTAGE_API}" other wgm-0123456789 pass
+
+# --- the device-bound service accounts (wgt-*, wgm-*): device-controller and kube-system only
+sa() { # name [labels-json] [annotations-json] -> manifest
+  printf '{"apiVersion":"v1","kind":"ServiceAccount","metadata":{"name":"%s","labels":%s,"annotations":%s}}\n' "$1" "${2:-{\}}" "${3:-{\}}"
+}
+saverdict() { # description want(allow|deny) user namespace verb manifest-file
+  local d=$1 want=$2 u=$3 ns=$4 v=$5 f=$6 out got
+  out=$(as "$u" "$v" -n "$ns" -f "$f" 2>&1) && got=allow || {
+    grep -q "ValidatingAdmissionPolicy 'ztna-delegate-accounts'" <<<"$out" && got=deny || got="other: $out"; }
+  if [[ $got == "$want" ]]; then ok "$d ($want)"; else bad "$d: want $want, got $got ${out:0:300}"; fi
+}
+BIND='{"ztna.teknoir.org/namespace":"teamspace-a","ztna.teknoir.org/device":"dev-a"}'
+EVIL='{"ztna.teknoir.org/namespace":"teamspace-b","ztna.teknoir.org/device":"dev-b"}'
+MB='{"app.kubernetes.io/managed-by":"device-controller"}'
+for ns in teknoir-ztna teknoir-media; do
+  for n in wgt-aaaaaaaaaaaaaaaaaaaa wgm-aaaaaaaaaaaaaaaaaaaa; do
+    sa $n "$MB" "$BIND" > "${TMP}/sa-$n.yaml"
+    sa $n "$MB" "$EVIL" > "${TMP}/sa-$n-evil.yaml"
+    for who in "${BACKSTAGE_API}" "${ARGO}" "${HUB}" admin; do
+      saverdict "$who creates $n in $ns" deny "$who" $ns create "${TMP}/sa-$n.yaml"
+    done
+    saverdict "device-controller creates $n in $ns" allow "${DC}" $ns create "${TMP}/sa-$n.yaml"
+    for who in "${BACKSTAGE_API}" admin; do
+      saverdict "$who re-binds $n in $ns to another device" deny "$who" $ns apply "${TMP}/sa-$n-evil.yaml"
+    done
+    out=$(as "${BACKSTAGE_API}" annotate sa $n -n $ns --overwrite ztna.teknoir.org/device=dev-b 2>&1) && bad "backstage-api annotates $n in $ns" || {
+      grep -q "ztna-delegate-accounts" <<<"$out" && ok "backstage-api annotates $n in $ns (deny)" || bad "annotate $n in $ns: $out"; }
+    saverdict "device-controller updates $n in $ns" allow "${DC}" $ns apply "${TMP}/sa-$n-evil.yaml"
+  done
+  # lookalikes by label or binding annotation only, and generateName
+  sa innocent-$RANDOM "$MB" > "${TMP}/sa-label.yaml"
+  saverdict "backstage-api creates a managed-by=device-controller account in $ns" deny "${BACKSTAGE_API}" $ns create "${TMP}/sa-label.yaml"
+  sa innocent-$RANDOM '{}' "$BIND" > "${TMP}/sa-annot.yaml"
+  saverdict "backstage-api creates an account with the binding annotations in $ns" deny "${BACKSTAGE_API}" $ns create "${TMP}/sa-annot.yaml"
+  printf '{"apiVersion":"v1","kind":"ServiceAccount","metadata":{"generateName":"wgm-"}}\n' > "${TMP}/sa-gen.yaml"
+  saverdict "backstage-api creates wgm-* by generateName in $ns" deny "${BACKSTAGE_API}" $ns create "${TMP}/sa-gen.yaml"
+  sa plain-$RANDOM > "${TMP}/sa-plain.yaml"
+  saverdict "backstage-api creates an unrelated account in $ns" allow "${BACKSTAGE_API}" $ns create "${TMP}/sa-plain.yaml"
+  saverdict "a kube-system controller creates wgm- in $ns" allow "${RS_CTRL}" $ns create "$(sa wgm-bbbbbbbbbbbbbbbbbbbb "$MB" "$BIND" > "${TMP}/sa-ks.yaml"; echo "${TMP}/sa-ks.yaml")"
+done
+# stripping the marks from an existing account (old object still matches)
+"${KC[@]}" create serviceaccount marked -n teknoir-ztna >/dev/null
+as "${DC}" label sa marked -n teknoir-ztna app.kubernetes.io/managed-by=device-controller >/dev/null
+out=$(as "${BACKSTAGE_API}" label sa marked -n teknoir-ztna app.kubernetes.io/managed-by- 2>&1) && bad "backstage-api strips managed-by from an account" || {
+  grep -q "ztna-delegate-accounts" <<<"$out" && ok "backstage-api strips managed-by from an account (deny)" || bad "strip: $out"; }
+sa wgt-cccccccccccccccccccc "$MB" "$BIND" > "${TMP}/sa-other.yaml"
+saverdict "a wgt- account in an unrelated namespace is not affected" allow "${BACKSTAGE_API}" other create "${TMP}/sa-other.yaml"
 
 # --- the leader Lease of the hub (hub.leaderElection.lease, wg-hub): written by the hub only
 lease() { # name holder -> manifest
@@ -363,6 +433,24 @@ check_connect "exec in stunner-system" stunner-system exec deny
 check_connect "attach in teknoir-ztna" teknoir-ztna attach deny
 check_connect "portforward in teknoir-ztna" teknoir-ztna portforward deny
 check_connect "exec in an unrelated namespace" other exec pass
+as "${DC}" apply -n teknoir-media -f - >/dev/null <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata: {name: victim}
+spec:
+  containers: [{name: c, image: example.invalid/x}]
+YAML
+check_connect "exec in teknoir-media" teknoir-media exec deny
+check_connect "portforward in teknoir-media" teknoir-media portforward deny
+# workloads in teknoir-media: device-controller (relay Deployments) and the kube-system controllers only
+wl deployment relay > "${TMP}/media-deploy.yaml"
+wl pod relay-pod > "${TMP}/media-pod.yaml"
+for who in "${BACKSTAGE_API}" "${HUB}" admin; do
+  if out=$(as "$who" create -n teknoir-media -f "${TMP}/media-deploy.yaml" 2>&1); then bad "should be denied: $who creates a Deployment in teknoir-media"; else
+    grep -q "ztna-workloads" <<<"$out" && ok "denied: $who creates a Deployment in teknoir-media" || bad "denied, but not by the policy: $out"; fi
+done
+if as "${DC}" create -n teknoir-media -f "${TMP}/media-deploy.yaml" >/dev/null 2>&1; then ok "allowed: device-controller creates a relay Deployment in teknoir-media"; else bad "device-controller denied a Deployment in teknoir-media"; fi
+if as "${RS_CTRL}" create -n teknoir-media -f "${TMP}/media-pod.yaml" >/dev/null 2>&1; then ok "allowed: the replicaset controller creates a relay pod"; else bad "replicaset controller denied a pod in teknoir-media"; fi
 
 # --- Device annotations (ztna.teknoir.org/*): Backstage backend, device-controller, system:masters only
 "${KC[@]}" apply -f "${CHART}/../device-controller/crds/devices.yaml" >/dev/null

@@ -118,8 +118,8 @@ turn:
 # gateway (charts/stunner browser.*) sends ICE traffic to. The per-device relays (one mediamtx pod
 # each) are created by device-controller (charts/device-controller ztna.media); nothing here runs a
 # workload. Off: the render is unchanged.
-# Turn it on only together with the admission policies for teknoir-media and the wgm- accounts
-# (templates/admission.yaml, design step #11): without them nothing stops a token mint or exec there.
+# The admission policies cover teknoir-media and the wgm- accounts whether media is on or off
+# (templates/admission.yaml: token mint, exec, workloads, ztna-delegate-accounts).
 media:
   enabled: false
   relay:
@@ -169,6 +169,10 @@ admission:
   workloadCreators:
     - system:serviceaccount:teknoir-system:argocd-application-controller
     - system:serviceaccount:stunner-system:stunner-gateway-operator-controller-manager
+  # ztna-delegate-accounts (templates/admission.yaml): only device-controller and kube-system create
+  # or change the device-bound service accounts (wgt-*, wgm-*) in teknoir-ztna and teknoir-media.
+  delegateAccounts:
+    enabled: true
 
 # Istio principals that may call the hub HTTP port from outside the namespace. Both ingress
 # gateways: users (wg.<domain>, 443) and devices (wg-device.<domain>, 8084). They reach port 8080

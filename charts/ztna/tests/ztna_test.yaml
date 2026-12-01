@@ -937,7 +937,60 @@ tests:
           value: ztna-no-exec
       - equal:
           path: spec.matchResources.namespaceSelector.matchExpressions[0].values
-          value: [teknoir-ztna, stunner-system]
+          value: [teknoir-ztna, stunner-system, teknoir-media]
+
+  - it: lets only the kubelet mint wgm- tokens, in teknoir-ztna and teknoir-media
+    template: templates/admission.yaml
+    asserts:
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "request.name.startsWith\\('wgm-'\\)"
+        documentSelector:
+          path: metadata.name
+          value: ztna-no-token-mint
+      - equal:
+          path: spec.matchResources.namespaceSelector.matchExpressions[0].values
+          value: [teknoir-ztna, teknoir-media]
+        documentSelector:
+          path: metadata.name
+          value: ztna-no-token-mint-binding
+
+  - it: lets only device-controller and kube-system write the device-bound accounts
+    template: templates/admission.yaml
+    asserts:
+      - equal:
+          path: spec.matchConstraints.resourceRules[0].resources
+          value: [serviceaccounts]
+        documentSelector:
+          path: metadata.name
+          value: ztna-delegate-accounts
+      - matchRegex:
+          path: spec.variables[2].expression
+          pattern: "(?s)wgt-.*wgm-.*managed-by.*ztna.teknoir.org/namespace.*ztna.teknoir.org/device"
+        documentSelector:
+          path: metadata.name
+          value: ztna-delegate-accounts
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "username == 'system:serviceaccount:teknoir-system:device-controller-service-account'"
+        documentSelector:
+          path: metadata.name
+          value: ztna-delegate-accounts
+      - equal:
+          path: spec.matchResources.namespaceSelector.matchExpressions[0].values
+          value: [teknoir-ztna, teknoir-media]
+        documentSelector:
+          path: metadata.name
+          value: ztna-delegate-accounts-binding
+
+  - it: drops the delegate-account policy when it is switched off
+    template: templates/admission.yaml
+    set:
+      admission.delegateAccounts.enabled: false
+    asserts:
+      - notMatchRegex:
+          path: metadata.name
+          pattern: "^ztna-delegate-accounts"
 
   - it: copies the pull secret with a hook Job that has no sidecar
     template: templates/pull-secret.yaml
@@ -1137,7 +1190,7 @@ tests:
           path: spec.validationActions
           value: [Deny, Audit]
 
-  - it: binds the workload policy to the hub and STUNner namespaces
+  - it: binds the workload policy to the hub, STUNner and media namespaces
     template: templates/admission.yaml
     documentSelector:
       path: metadata.name
@@ -1145,7 +1198,7 @@ tests:
     asserts:
       - equal:
           path: spec.matchResources.namespaceSelector.matchExpressions[0].values
-          value: [teknoir-ztna, stunner-system]
+          value: [teknoir-ztna, stunner-system, teknoir-media]
 
   - it: reserves TokenRequest for the ZTNA service accounts to the kubelet and kube-system
     template: templates/admission.yaml
