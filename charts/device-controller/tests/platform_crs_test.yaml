@@ -119,13 +119,23 @@ tests:
       - hasDocuments: {count: 0}
 
   # The shipped entries (transcribed from teknoir-demo on 2026-11-25): every one in teknoir-demo, pinned to a commit.
-  - it: ships the three RobotTypes of teknoir-demo
+  - it: ships the four RobotTypes of teknoir-demo
     templates:
       - templates/platform-robot-types.yaml
     asserts:
-      - hasDocuments: {count: 3}
+      - hasDocuments: {count: 4}
       - equal: {path: metadata.namespace, value: teknoir-demo}
-      - matchRegex: {path: 'metadata.name', pattern: '^(mobile-robot|sensor-unit|vision-station)$'}
+      - matchRegex: {path: 'metadata.name', pattern: '^(mobile-robot|sensor-unit|vision-station|vision-station-jetson)$'}
+
+  # vision-station-02 is a Jetson AGX Orin: its type must not claim an RTX GPU.
+  - it: gives vision-station-jetson the Orin board and the jetson GPU label
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: vision-station-jetson}
+    asserts:
+      - equal: {path: 'spec.nodes[0].hardware', value: nv-jetson-agx-orin-devkit-64Gb-l4tr36.5.0}
+      - equal: {path: 'spec.nodes[0].labels', value: {teknoir.org/gpu: jetson}}
+      - equal: {path: 'spec.nodes[0].k3s', value: server}
 
   - it: pins mobile-robot's notebook and devstudio apps to the devstudio 0.1.0 commit
     templates:
@@ -153,6 +163,15 @@ tests:
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
       - equal: {path: 'spec.applications[0].revision', value: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742}
+
+  - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
+    templates:
+      - templates/platform-robots.yaml
+    documentSelector: {path: metadata.name, value: vision-station-02}
+    asserts:
+      - equal: {path: spec.type, value: vision-station-jetson}
+      - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
+      - equal: {path: 'spec.applications[0].revision', value: 3f097a094244c70f48b207fc907cc7fdc2462464}
 
   - it: keeps the mock DAS selector, node role and Backstage annotations
     templates:
