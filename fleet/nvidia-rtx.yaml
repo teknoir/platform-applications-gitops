@@ -2,4 +2,4 @@
 # DAS of this class send to its robots. Change it by PR; Kargo ships and verifies it like any other gitops change.
 fleets:
   nvidia-rtx:
-    revision: 2140e79c8d8815da3bb2bd1a186187322b2d0362
+    revision: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882

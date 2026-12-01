@@ -210,9 +210,9 @@ tests:
       - equal: {path: 'metadata.labels["teknoir.org/fleet"]', value: nvidia-rtx}
       - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
       - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
-      - equal: {path: 'spec.applications[0].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
+      - equal: {path: 'spec.applications[0].revision', value: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882}
       - equal: {path: 'spec.applications[1].path', value: fleets/gpu-nvidia/gpu-metrics.yaml}
-      - equal: {path: 'spec.applications[1].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
+      - equal: {path: 'spec.applications[1].revision', value: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882}
 
   - it: renders the fleet revision on every application of an entry with fleet
     templates:
