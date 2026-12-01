@@ -1633,7 +1633,7 @@ tests:
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: TURN_BROWSER_URLS, value: "turn:turn.teknoir.cloud:3479?transport=udp"}
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.teknoir.cloud:3479?transport=udp,turns:turn-tls.teknoir.cloud:443?transport=tcp"}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: TURN_BROWSER_SECRET_REF, value: stunner-system/stunner-browser-auth-secret}
@@ -1653,7 +1653,34 @@ tests:
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: TURN_BROWSER_URLS, value: "turn:turn.example.org:3480?transport=udp"}
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.example.org:3480?transport=udp,turns:turn-tls.example.org:443?transport=tcp"}
+
+  - it: advertises only the UDP url with turn.browser.tls.enabled false
+    template: templates/hub.yaml
+    set:
+      turn.browser.enabled: true
+      turn.browser.tls.enabled: false
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.teknoir.cloud:3479?transport=udp"}
+
+  - it: takes the TURN over TLS host prefix and port from turn.browser.tls
+    template: templates/hub.yaml
+    set:
+      turn.browser.enabled: true
+      turn.browser.tls.hostPrefix: relay
+      turn.browser.tls.port: 5349
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TURN_BROWSER_URLS, value: "turn:turn.teknoir.cloud:3479?transport=udp,turns:relay.teknoir.cloud:5349?transport=tcp"}
 
   - it: joins several browser TURN urls with a comma and takes the TTL from turn.browser.ttl
     template: templates/hub.yaml

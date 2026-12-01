@@ -109,7 +109,15 @@ spec:
               {{- if .urls }}
               value: {{ join "," .urls | quote }}
               {{- else }}
-              value: {{ printf "turn:turn.%s:%d?transport=udp" $domain (int .port) | quote }}
+              {{- $burls := list (printf "turn:turn.%s:%d?transport=udp" $domain (int .port)) }}
+              {{- with .tls }}
+              {{- if .enabled }}
+              {{- /* TURN over TLS on 443 through the Istio ingress (charts/stunner browser.tls): for browsers
+                     that cannot use UDP. ICE prefers the UDP relay when both work. */}}
+              {{- $burls = append $burls (printf "turns:%s.%s:%d?transport=tcp" .hostPrefix $domain (int .port)) }}
+              {{- end }}
+              {{- end }}
+              value: {{ join "," $burls | quote }}
               {{- end }}
             - name: TURN_BROWSER_SECRET_REF
               value: {{ printf "%s/%s" $turn.secretNamespace .secretName | quote }}
