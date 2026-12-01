@@ -9,12 +9,12 @@ where the hub trusts the whole namespace (teknoir-ztna).
 {{- $media := .Values.media | default dict }}
 {{- $relay := $media.relay | default dict }}
 {{- $np := $media.networkPolicy | default dict }}
-{{- if $media.enabled }}
 ---
 # The relay namespace. In the mesh (sidecar, so the relay's WHEP port sees the Backstage principal);
-# every pod the controller creates there runs non-root, read-only, all capabilities dropped. Removing
-# the media switch must never delete the namespace under running relays: it is kept on removal, as
-# teknoir-ztna is.
+# every pod the controller creates there runs non-root, read-only, all capabilities dropped. Rendered
+# whether media is on or off and kept on removal, as teknoir-ztna is: device-controller holds its Role
+# here while ZTNA is on, so turning media off lets it delete every device's relay objects instead of
+# leaving them behind.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -27,6 +27,7 @@ metadata:
     app.kubernetes.io/part-of: teknoir-ztna
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: latest
+{{- if $media.enabled }}
 ---
 # The one relay config: every relay is a stateless mediamtx that holds no credentials. Only WebRTC
 # (WHEP) is on; the source is the device's own wg-media-dialer in teknoir-ztna over RTSP/TCP, and the

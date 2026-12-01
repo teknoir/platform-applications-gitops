@@ -228,15 +228,17 @@ ztna:
   # Cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): for a device whose policy has the
   # implicit nvr-live service, create the media dialer and the mediamtx relay (one per device, in
   # relayNamespace and teknoir-ztna), reached by browsers through the hub and the browser TURN
-  # gateway. Off: no media block in the ZTNA JSON and no Role in relayNamespace; the ZTNA render is
-  # unchanged. Needs charts/ztna media.enabled (the namespace, the relay ConfigMap and the headless
-  # Service) and charts/stunner browser.enabled.
+  # gateway. Off: no media block in the ZTNA JSON; the controller deletes every device's media
+  # objects. Its Role in teknoir-media is rendered whenever ztna.enabled, media or not, so that cleanup
+  # works. Needs charts/ztna media.enabled (the relay ConfigMap and the headless Service; the
+  # namespace is always there) and charts/stunner browser.enabled.
   media:
     enabled: false
     # The mediamtx image (third-party, '<tag>@sha256:<digest>' through the registry mirror, the same
     # digest as the nvr chart; scripts/images.yaml mediamtx). The dialer runs gatewayImage. Required
     # while enabled: an empty one fails the render, so media never turns on half-configured.
     relayImage: ""
+    # Only teknoir-media is supported (the controller and this chart refuse anything else).
     relayNamespace: teknoir-media
     # Istio principals allowed on the relay's WHEP port 8889 (the Backstage backend) and on its
     # metrics port 9998 ([] leaves the metrics rule off).
