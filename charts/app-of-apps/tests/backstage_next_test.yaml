@@ -26,6 +26,7 @@ tests:
       - contains: {path: spec.source.helm.parameters, content: {name: ztna.enabled, value: "true"}}
       - contains: {path: spec.source.helm.parameters, content: {name: fleet.access.enabled, value: "true"}}
       - notContains: {path: spec.source.helm.parameters, content: {name: fleet.access.writes, value: "true"}}
+      - notContains: {path: spec.source.helm.parameters, content: {name: fleet.live.enabled, value: "true"}}
 
   - it: deletes its resources when the Application is removed
     set: {project: teknoir-cloud, backstageNext.enabled: true}
