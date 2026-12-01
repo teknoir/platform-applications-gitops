@@ -335,6 +335,11 @@ platformDeviceApplicationSets:
             - vision-station
             - vision-station-jetson
             - mobile-robot
+        # A robot with real NVR cameras (teknoir.org/cameras: nvr) shows those on its page, not the mocks.
+        - key: teknoir.org/cameras
+          operator: NotIn
+          values:
+            - nvr
     applications:
       - node_role: vision
         path: apps/mock-camera
@@ -470,6 +475,7 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: nvidia-rtx
+      teknoir.org/cameras: nvr
       site: karlstad
     spec:
       applications:
@@ -485,6 +491,7 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: jetson-orin
+      teknoir.org/cameras: nvr
       gpu: jetson
       site: karlstad
     spec:
