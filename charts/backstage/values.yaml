@@ -143,6 +143,18 @@ fleet:
     tunnelDomain: ""
     writes: false
     maxPerTeamspace: 25
+  # Live video (WebRTC) in the fleet pages (plans/nvr-webrtc-cloud-design.md): the frontend opens a WHEP session
+  # to the media relay and the backend mints the browser's TURN credentials, so it needs ztna.enabled (the chart
+  # fails otherwise). Off by default; idleAfterMinutes/maxTiles 0 keep the frontend defaults (10 min, 16 tiles).
+  # idleAfterMinutes: stop a tile after this long without view (0 = the frontend default, 10);
+  # maxTiles: most live tiles at once (0 = the frontend default, 16);
+  # relayUrlTemplate: backend WHEP URL with {name} and {camera} ("" = the backend default,
+  # http://{name}.teknoir-media.svc.cluster.local:8889/{name}/{camera}/whep).
+  live:
+    enabled: false
+    idleAfterMinutes: 0
+    maxTiles: 0
+    relayUrlTemplate: ""
   # Device credentials carry the teamspace's Harbor pull-through cache (plans/harbor-proxy-staging.md phase 1b):
   # tnctl bootstrap then writes the device's k3s registries.yaml with no flags. The API reads only the Secret
   # named here (keys <teamspace>.username/.password, kept by charts/harbor), through a Role limited to that name.
