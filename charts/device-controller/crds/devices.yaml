@@ -1058,14 +1058,22 @@ spec:
                           description: Kind is external or internal.
                           type: string
                         message:
-                          description: Message says why the service is pending, if
-                            it is.
+                          description: Message says why the service is pending or
+                            in error, if it is.
                           type: string
+                        paths:
+                          description: |-
+                            Paths are the live paths (camera ids) the nvr-live service serves, one
+                            per live instance of the device's NVR. Only set for nvr-live.
+                          items:
+                            type: string
+                          type: array
                         state:
                           description: |-
-                            State is pending until the web gateway of the web service is rolled out
-                            (the pod runs the current template), then ready. Empty for a service
-                            without a web URL.
+                            State is pending until the web gateway of the web service (or, for
+                            nvr-live, the media dialer and relay pods) is rolled out (the pod runs the
+                            current template), then ready; error when the media objects cannot be
+                            applied. Empty for a service without a web URL or media.
                           type: string
                         url:
                           description: URL is the browser URL of a web service while
