@@ -233,11 +233,11 @@ ztna:
   # works. Needs charts/ztna media.enabled (the relay ConfigMap and the headless Service; the
   # namespace is always there) and charts/stunner browser.enabled.
   media:
-    enabled: false
+    enabled: true
     # The mediamtx image (third-party, '<tag>@sha256:<digest>' through the registry mirror, the same
     # digest as the nvr chart; scripts/images.yaml mediamtx). The dialer runs gatewayImage. Required
     # while enabled: an empty one fails the render, so media never turns on half-configured.
-    relayImage: ""
+    relayImage: "bluenviron/mediamtx:1.21.4@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc"  # bluenviron/mediamtx, the media relay
     # Only teknoir-media is supported (the controller and this chart refuse anything else).
     relayNamespace: teknoir-media
     # Istio principals allowed on the relay's WHEP port 8889 (the Backstage backend) and on its
