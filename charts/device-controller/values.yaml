@@ -498,7 +498,7 @@ platformRobots:
       applications:
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 3f097a094244c70f48b207fc907cc7fdc2462464
+          revision: 3c9b9a82084e39f963f0c78cbb260adb2003cdd2
       device: orin-agx-64gb-se
       nodes:
         - nodeName: vision-station-02-vision
