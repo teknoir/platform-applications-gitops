@@ -1,0 +1,49 @@
+{{- /*
+Isolation of the STUNner config discovery service (values cdsNetworkPolicy). Ingress only: the operator
+keeps reaching the API server and DNS; stunnerd keeps reaching its UDP backends. Dataplane pods match on
+app=stunner plus the gateway-namespace label the operator sets (both in this namespace); the policy's
+podSelector has no namespaceSelector, so only pods of this namespace qualify. The operator dials the
+dataplanes nowhere: stunnerd opens the websocket to http://<operator pod IP>:13478.
+Residual: a hostNetwork pod on the node bypasses any NetworkPolicy (node-local traffic), and creating a
+pod with these labels in stunner-system needs write access there, which already reads the Secrets.
+*/ -}}
+{{- if .Values.cdsNetworkPolicy.enabled }}
+{{- $sub := .Values.stunner | default dict }}
+{{- $ns := $sub.namespace | default .Release.Namespace }}
+{{- $auth := $sub.stunnerAuthService | default dict }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stunner-config-discovery
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  podSelector:
+    matchLabels:
+      control-plane: stunner-gateway-operator-controller-manager
+  policyTypes:
+    - Ingress
+  ingress:
+    # The stunnerd dataplanes the operator creates for the Gateways of this namespace.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: stunner
+              stunner.l7mp.io/related-gateway-namespace: {{ $ns }}
+        {{- if $auth.enabled }}
+        # STUNner's REST auth service reads CDS too (--cds-server-address).
+        - podSelector:
+            matchLabels:
+              app: stunner-auth
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 13478
+    # Health probes (/healthz, /readyz; no data). kube-router already accepts node-local kubelet traffic;
+    # this keeps the probes passing on a CNI that does not.
+    - ports:
+        - protocol: TCP
+          port: 8081
+{{- end }}

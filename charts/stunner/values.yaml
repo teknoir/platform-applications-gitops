@@ -73,6 +73,17 @@ hub:
     - wg-hub-pods
   wgPort: 51820
 
+# NetworkPolicy on the STUNner operator (templates/cds-networkpolicy.yaml). Its config discovery service
+# (CDS, TCP 13478) has no authentication and serves every dataplane's full config, including both TURN
+# shared secrets (stunner-auth-secret, stunner-browser-auth-secret). Only the stunnerd dataplanes of this
+# namespace (and the REST auth service, when stunner.stunnerAuthService is on) may reach it; the health
+# port 8081 stays open for the kubelet. The dataplanes themselves get no policy: they are the public TURN
+# servers. A running stunnerd keeps its last config while CDS is unreachable; a new dataplane pod starts
+# only once it reaches CDS, so a wrong selector here stalls the next dataplane roll (device TURN), never
+# MQTT. Rollback: false, or a revert PR.
+cdsNetworkPolicy:
+  enabled: true
+
 # Values of the STUNner chart 1.2.1 (dependency alias "stunner").
 stunner:
   # Gateway API CRDs come from charts/gateway-api-crds (installed once, wave -1).

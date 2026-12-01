@@ -1,0 +1,71 @@
+suite: STUNner config discovery NetworkPolicy
+release:
+  name: stunner
+  namespace: stunner-system
+templates:
+  - templates/cds-networkpolicy.yaml
+tests:
+  - it: lets only the dataplanes of this namespace reach CDS 13478, and anyone the health port, by default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata
+          value:
+            name: stunner-config-discovery
+            namespace: stunner-system
+            labels:
+              app.kubernetes.io/part-of: teknoir-ztna
+      # The whole spec: a peer split into two list items would OR the labels.
+      - equal:
+          path: spec
+          value:
+            podSelector:
+              matchLabels:
+                control-plane: stunner-gateway-operator-controller-manager
+            policyTypes: [Ingress]
+            ingress:
+              - from:
+                  - podSelector:
+                      matchLabels:
+                        app: stunner
+                        stunner.l7mp.io/related-gateway-namespace: stunner-system
+                ports:
+                  - {protocol: TCP, port: 13478}
+              - ports:
+                  - {protocol: TCP, port: 8081}
+
+  - it: also admits the REST auth service when the subchart runs it
+    set:
+      stunner.stunnerAuthService.enabled: true
+    asserts:
+      - equal:
+          path: spec.ingress[0].from
+          value:
+            - podSelector:
+                matchLabels:
+                  app: stunner
+                  stunner.l7mp.io/related-gateway-namespace: stunner-system
+            - podSelector:
+                matchLabels:
+                  app: stunner-auth
+
+  - it: follows the subchart's namespace override
+    set:
+      stunner.namespace: turn
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: turn
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value:
+            app: stunner
+            stunner.l7mp.io/related-gateway-namespace: turn
+
+  - it: renders nothing with cdsNetworkPolicy.enabled false
+    set:
+      cdsNetworkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
