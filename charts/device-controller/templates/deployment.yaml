@@ -50,6 +50,11 @@ spec:
         - --leader-elect
         {{- end }}
         - --health-probe-bind-address=:8081
+        # Plain HTTP metrics: the Istio sidecar merges them into :15020 (prometheus.io/port below), which the
+        # platform Prometheus already scrapes. The built-in HTTPS + token check cannot be scraped through the
+        # STRICT-mTLS sidecar (TLS inside mTLS). Only Go and controller-runtime metrics; nothing per teamspace.
+        - --metrics-bind-address=:8080
+        - --metrics-secure=false
         env:
         - name: GITHUB_CREDENTIALS_FILE
           value: {{ .Values.githubApp.credentialsFile | quote }}
