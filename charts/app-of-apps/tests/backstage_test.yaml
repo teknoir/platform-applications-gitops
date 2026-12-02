@@ -43,3 +43,14 @@ tests:
     asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.agent.enabled, value: "true"}}
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.enabled, value: "true"}}
+
+  - it: passes routines and the teamspace token cap with the council on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true, teamspaceTokensPerDay: 20000000}, council: {enabled: true, routines: {enabled: true}}}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.agent.model.teamspaceTokensPerDay, value: "20000000"}}
+
+  - it: does not pass routines with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, routines: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
