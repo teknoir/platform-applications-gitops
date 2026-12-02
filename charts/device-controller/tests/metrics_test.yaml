@@ -1,0 +1,20 @@
+suite: plain metrics merged by the Istio sidecar
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+values:
+  - ../../../pins/device-controller.yaml
+release:
+  namespace: teknoir-system
+tests:
+  - it: serves plain HTTP metrics on 8080 and points Istio merging at them
+    template: templates/deployment.yaml
+    asserts:
+      - contains: {path: 'spec.template.spec.containers[0].args', content: --metrics-bind-address=:8080}
+      - contains: {path: 'spec.template.spec.containers[0].args', content: --metrics-secure=false}
+      - equal: {path: 'spec.template.metadata.annotations["prometheus.io/scrape"]', value: "true"}
+      - equal: {path: 'spec.template.metadata.annotations["prometheus.io/port"]', value: "8080"}
+      - equal: {path: 'spec.template.metadata.annotations["prometheus.io/path"]', value: /metrics}
+      - contains:
+          path: 'spec.template.spec.containers[0].ports'
+          content: {name: metrics, containerPort: 8080, protocol: TCP}

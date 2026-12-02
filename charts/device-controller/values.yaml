@@ -33,6 +33,9 @@ serviceAccount:
 podAnnotations:
   kubectl.kubernetes.io/default-container: manager
   prometheus.io/scrape: "true"
+  # Istio metrics merging fetches http://localhost:8080/metrics and serves it on :15020 (see deployment.yaml).
+  prometheus.io/port: "8080"
+  prometheus.io/path: /metrics
 
 podSecurityContext:
   runAsNonRoot: true
