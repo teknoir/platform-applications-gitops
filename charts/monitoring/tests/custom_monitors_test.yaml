@@ -138,3 +138,25 @@ tests:
           path: metadata.name
           value: monitoring-operator
         documentIndex: 2
+
+  - it: names no job after a pod label and keeps the controller monitors in their own namespace
+    template: templates/podmonitor.yaml
+    asserts:
+      - notExists:
+          path: spec.jobLabel
+      - equal:
+          path: spec.namespaceSelector
+          value: {matchNames: [teknoir-system]}
+        documentSelector: {path: metadata.name, value: custom-device-controller-monitor}
+      - equal:
+          path: spec.namespaceSelector
+          value: {any: true}
+        documentSelector: {path: metadata.name, value: custom-envoy-stats-monitor}
+
+  - it: scrapes istiod in istio-system only
+    template: templates/servicemonitor.yaml
+    documentSelector: {path: metadata.name, value: custom-istio-component-monitor}
+    asserts:
+      - equal:
+          path: spec.namespaceSelector
+          value: {matchNames: [istio-system]}
