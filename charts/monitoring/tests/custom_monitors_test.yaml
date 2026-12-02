@@ -79,6 +79,12 @@ tests:
           value: /stats/prometheus
       - notExists:
           path: spec.podMetricsEndpoints[0].tlsConfig
+      - contains:
+          path: spec.podMetricsEndpoints[0].relabelings
+          content:
+            action: drop
+            regex: argocd
+            sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_part_of]
 
   - it: scrapes backstage-api over mesh mTLS through its Service, in its own namespace only
     template: templates/servicemonitor.yaml

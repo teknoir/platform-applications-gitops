@@ -73,6 +73,12 @@ spec:
         - action: keep
           sourceLabels:
             - __meta_kubernetes_pod_annotationpresent_prometheus_io_scrape
+        # ArgoCD's own NetworkPolicies (chart argo-cd) admit only its service and metrics ports, so its sidecars refuse
+        # 15020; skip them instead of opening ArgoCD up for Envoy stats.
+        - action: drop
+          regex: argocd
+          sourceLabels:
+            - __meta_kubernetes_pod_label_app_kubernetes_io_part_of
         - action: replace
           regex: (\d+);(([A-Fa-f0-9]{1,4}::?){1,7}[A-Fa-f0-9]{1,4})
           replacement: '[$2]:$1'
