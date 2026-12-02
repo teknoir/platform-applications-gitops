@@ -1,0 +1,37 @@
+suite: backstage TeknoirBot council routines (render-time checks)
+# The configmap alone: deployment.yaml includes it for its checksum, which would attribute the render error to
+# deployment.yaml and the failedTemplate assert would find no failed document (as in fleet_live_test.yaml).
+templates:
+  - templates/configmap-app-config.yaml
+values:
+  - ../../../pins/backstage.yaml
+tests:
+  - it: fails on a poolPercent below 1
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.poolPercent: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "teknoirBots.council.routines.poolPercent must be a whole number from 1 to 50, not 0"
+
+  - it: fails on a poolPercent above 50
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.poolPercent: 51
+    asserts:
+      - failedTemplate:
+          errorPattern: "teknoirBots.council.routines.poolPercent must be a whole number from 1 to 50, not 51"
+
+  - it: fails on a poolPercent that is not a number
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.poolPercent: "abc"
+    asserts:
+      - failedTemplate:
+          errorPattern: "teknoirBots.council.routines.poolPercent must be a whole number from 1 to 50, not abc"
