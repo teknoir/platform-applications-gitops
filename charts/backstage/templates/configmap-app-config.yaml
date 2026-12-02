@@ -75,10 +75,25 @@ data:
 {{- end }}
 {{- end }}
 {{- if and .enabled (.agent).enabled (.council).enabled }}
+{{- /* Routines (plans/teknoirbot/council-v2-stage2-design): enabled only on the boolean true; poolPercent is the
+       routines' share of a bot's daily tokens (1..50, default 25), so chat keeps the rest. Validate at render time so a
+       bad value fails here, not in the running backend. */}}
+{{- $routines := (.council).routines | default dict }}
+{{- $routinesOn := and (kindIs "bool" $routines.enabled) $routines.enabled }}
+{{- $poolPercent := 25 }}
+{{- if hasKey $routines "poolPercent" }}
+{{- $poolPercent = $routines.poolPercent }}
+{{- if or (ne (toString (atoi (toString $poolPercent))) (toString $poolPercent)) (lt (atoi (toString $poolPercent)) 1) (gt (atoi (toString $poolPercent)) 50) }}
+{{- fail (printf "teknoirBots.council.routines.poolPercent must be a whole number from 1 to 50, not %v" $poolPercent) }}
+{{- end }}
+{{- end }}
         # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md); needs the bot API above.
         council:
           enabled: true
           retentionDays: {{ .council.retentionDays | default 30 | int }}
+          routines:
+            enabled: {{ $routinesOn }}
+            poolPercent: {{ $poolPercent }}
 {{- end }}
 {{- end }}
 {{- $fleet := .Values.fleet | default dict }}

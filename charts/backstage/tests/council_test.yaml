@@ -94,3 +94,52 @@ tests:
       - notMatchRegex:
           path: data["app-config.prod-env.yaml"]
           pattern: 'modelPrefixes'
+
+  - it: keeps routines off with the default pool share
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'routines:\n\s+enabled: false\n\s+poolPercent: 25\n'
+
+  - it: renders routines on with the configured pool share
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.enabled: true
+      teknoirBots.council.routines.poolPercent: 40
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'routines:\n\s+enabled: true\n\s+poolPercent: 40\n'
+
+  - it: keeps routines off when enabled is the string "true", not a boolean
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.enabled: "true"
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'routines:\n\s+enabled: false\n\s+poolPercent: 25\n'
+
+  - it: renders no routines key with the council off
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: false
+      teknoirBots.council.routines.enabled: true
+      teknoirBots.council.routines.poolPercent: 40
+    asserts:
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'routines:'

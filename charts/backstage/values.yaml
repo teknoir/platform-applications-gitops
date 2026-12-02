@@ -128,6 +128,14 @@ teknoirBots:
   council:
     enabled: false
     retentionDays: 30
+    # Routines (scheduled council chats, plans/teknoirbot/council-v2-stage2-design): app-config
+    # teknoir.teknoirBots.council.routines.{enabled,poolPercent}. Needs the council on (above).
+    # enabled: routines on a bot (create, run on a schedule, see runs and tokens); only the boolean true turns them on.
+    # poolPercent: the routines' share of the bot's daily tokens, a whole number from 1 to 50 (default 25); the chat
+    # keeps the rest, so a chat is never refused because of routines. Routines stay off until a release turns them on.
+    routines:
+      enabled: false
+      poolPercent: 25
 
 # Next-gen fleet pages (backstage-plugin-teknoir-fleet). Both optional.
 fleet:
