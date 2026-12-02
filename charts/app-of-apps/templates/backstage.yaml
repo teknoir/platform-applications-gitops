@@ -58,6 +58,16 @@ spec:
         # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md).
         - name: teknoirBots.council.enabled
           value: "true"
+{{- if (.Values.teknoirbot.council.routines).enabled }}
+        # Council routines (plans/teknoirbot/council-v2-stage2-design): scheduled council chats on a bot.
+        - name: teknoirBots.council.routines.enabled
+          value: "true"
+{{- end }}
+{{- end }}
+{{- with (.Values.teknoirbot.agent).teamspaceTokensPerDay }}
+        # The bots' daily token cap per teamspace, all sources together (chat and routines).
+        - name: teknoirBots.agent.model.teamspaceTokensPerDay
+          value: {{ . | int | quote }}
 {{- end }}
 {{- end }}
 {{- end }}
