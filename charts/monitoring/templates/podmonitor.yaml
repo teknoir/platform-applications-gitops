@@ -30,9 +30,10 @@ metadata:
   name: custom-{{ .name }}-monitor
   namespace: {{ $namespace }}
 spec:
-  jobLabel: {{ .name }}-stats
+  # The controllers run in this namespace only; no jobLabel (a pod label would name the job).
   namespaceSelector:
-    any: true
+    matchNames:
+      - {{ $namespace | quote }}
   podMetricsEndpoints:
     - interval: 15s
       path: /metrics
@@ -59,7 +60,9 @@ metadata:
   name: custom-envoy-stats-monitor
   namespace: {{ $namespace }}
 spec:
-  jobLabel: envoy-stats
+  # No jobLabel: it named the job after a pod label, so any pod in any namespace could pick its job (for example
+  # "backstage-api"). The job is now always teknoir-system/custom-envoy-stats-monitor. Queries of app metrics still
+  # pin the scrape target's namespace, which a pod cannot change.
   namespaceSelector:
     any: true
   podMetricsEndpoints:

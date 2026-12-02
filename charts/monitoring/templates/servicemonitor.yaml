@@ -12,8 +12,10 @@ spec:
     - interval: 15s
       port: http-monitoring
   jobLabel: istio
+  # istiod only: a Service elsewhere with the label istio=pilot is not scraped (nor names a job).
   namespaceSelector:
-    any: true
+    matchNames:
+      - istio-system
   selector:
     matchExpressions:
       - key: istio
