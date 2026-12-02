@@ -1,14 +1,36 @@
 {{- $namespace := .Values.namespace | default .Release.Namespace -}}
+{{- /*
+The platform Prometheus selects monitors by "release: <release name>" (kube-prometheus-stack podMonitorSelector and
+serviceMonitorSelector). Until 2026-12 these carried "release: teknoir" and produced no targets.
+
+A pod with an Istio sidecar is scraped by custom-envoy-stats-monitor only: the sidecar's port 15020 (not captured, plain
+http) serves the Envoy stats merged with the app's own metrics (Istio metrics merging, from the pod's prometheus.io/port
+and prometheus.io/path annotations). Its app port takes only mTLS (teknoir-system is STRICT), and a PodMonitor cannot
+carry the file-based client certificate of the Prometheus sidecar (meshScrape), so the controller monitors below drop
+sidecar pods and scrape the others over plain http. backstage-api has a ServiceMonitor over mTLS instead
+(servicemonitor.yaml). device-controller serves its metrics over https with token authorization (controller-runtime
+secure serving), which the merging cannot reach: its own metrics stay unscraped for now.
+*/ -}}
+{{- /* Controller managers: the metrics port of their "manager" container. Names kept from before. */ -}}
+{{- $controllers := list
+  (dict "name" "device-controller" "selector" (dict "app.kubernetes.io/name" "device-controller"))
+  (dict "name" "teknoirbot-controller" "selector" (dict "kustomize.component" "teknoirbot-controller"))
+  (dict "name" "devstudio-controller" "selector" (dict "kustomize.component" "devstudio-controller"))
+  (dict "name" "notebook-controller" "selector" (dict "app" "notebook-controller"))
+  (dict "name" "profile-controller" "selector" (dict "app.kubernetes.io/name" "profile-controller"))
+  (dict "name" "user-controller" "selector" (dict "teknoir.org/part-of" "user-controller"))
+}}
+{{- range $controllers }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
   labels:
-    release: teknoir
-  name: custom-device-controller-monitor
+    release: {{ $.Release.Name }}
+  name: custom-{{ .name }}-monitor
   namespace: {{ $namespace }}
 spec:
-  jobLabel: device-controller-stats
+  jobLabel: {{ .name }}-stats
   namespaceSelector:
     any: true
   podMetricsEndpoints:
@@ -19,70 +41,21 @@ spec:
           regex: manager
           sourceLabels:
             - __meta_kubernetes_pod_container_name
-  selector:
-    matchExpressions:
-      - key: kustomize.component
-        operator: In
-        values:
-          - device-controller
----
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  labels:
-    release: teknoir
-  name: custom-teknoirbot-controller-monitor
-  namespace: {{ $namespace }}
-spec:
-  jobLabel: teknoirbot-controller-stats
-  namespaceSelector:
-    any: true
-  podMetricsEndpoints:
-    - interval: 15s
-      path: /metrics
-      relabelings:
-        - action: keep
-          regex: manager
+        # With a sidecar: scraped through it by custom-envoy-stats-monitor (see above).
+        - action: drop
+          regex: istio
           sourceLabels:
-            - __meta_kubernetes_pod_container_name
+            - __meta_kubernetes_pod_label_security_istio_io_tlsMode
   selector:
-    matchExpressions:
-      - key: kustomize.component
-        operator: In
-        values:
-          - teknoirbot-controller
+    matchLabels:
+      {{- toYaml .selector | nindent 6 }}
+{{- end }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
   labels:
-    release: teknoir
-  name: custom-devstudio-controller-monitor
-  namespace: {{ $namespace }}
-spec:
-  jobLabel: devstudio-controller-stats
-  namespaceSelector:
-    any: true
-  podMetricsEndpoints:
-    - interval: 15s
-      path: /metrics
-      relabelings:
-        - action: keep
-          regex: manager
-          sourceLabels:
-            - __meta_kubernetes_pod_container_name
-  selector:
-    matchExpressions:
-      - key: kustomize.component
-        operator: In
-        values:
-          - devstudio-controller
----
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  labels:
-    release: teknoir
+    release: {{ .Release.Name }}
   name: custom-envoy-stats-monitor
   namespace: {{ $namespace }}
 spec:
@@ -128,100 +101,3 @@ spec:
     matchExpressions:
       - key: istio-prometheus-ignore
         operator: DoesNotExist
----
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  labels:
-    release: teknoir
-  name: custom-notebook-controller-monitor
-  namespace: {{ $namespace }}
-spec:
-  jobLabel: notebook-controller-stats
-  namespaceSelector:
-    any: true
-  podMetricsEndpoints:
-    - interval: 15s
-      path: /metrics
-      relabelings:
-        - action: keep
-          regex: manager
-          sourceLabels:
-            - __meta_kubernetes_pod_container_name
-  selector:
-    matchExpressions:
-      - key: kustomize.component
-        operator: In
-        values:
-          - notebook-controller
----
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  labels:
-    release: teknoir
-  name: custom-profile-controller-monitor
-  namespace: {{ $namespace }}
-spec:
-  jobLabel: profile-controller-stats
-  namespaceSelector:
-    any: true
-  podMetricsEndpoints:
-    - interval: 15s
-      path: /metrics
-      relabelings:
-        - action: keep
-          regex: manager
-          sourceLabels:
-            - __meta_kubernetes_pod_container_name
-  selector:
-    matchExpressions:
-      - key: kustomize.component
-        operator: In
-        values:
-          - profiles
----
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  labels:
-    release: teknoir
-  name: custom-user-controller-monitor
-  namespace: {{ $namespace }}
-spec:
-  jobLabel: user-controller-stats
-  namespaceSelector:
-    any: true
-  podMetricsEndpoints:
-    - interval: 15s
-      path: /metrics
-      relabelings:
-        - action: keep
-          regex: manager
-          sourceLabels:
-            - __meta_kubernetes_pod_container_name
-  selector:
-    matchExpressions:
-      - key: teknoir.org/part-of
-        operator: In
-        values:
-          - user-controller
-
----
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  name: custom-backstage-monitor
-  namespace: {{ $namespace }}
-  labels:
-    release: teknoir
-spec:
-  jobLabel: backstage-svc-search
-  podMetricsEndpoints:
-    - port: http-metrics
-      interval: 15s
-  selector:
-    matchLabels:
-      app: backstage-api
-  namespaceSelector:
-    any: true

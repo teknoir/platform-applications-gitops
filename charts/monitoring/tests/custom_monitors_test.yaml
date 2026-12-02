@@ -1,0 +1,134 @@
+suite: monitoring custom monitors (selected by the platform Prometheus; sidecar pods through the merged port or mTLS)
+release:
+  name: monitoring
+  namespace: teknoir-system
+templates:
+  - templates/podmonitor.yaml
+  - templates/servicemonitor.yaml
+tests:
+  - it: labels every PodMonitor with the release the Prometheus selects (podMonitorSelector release=monitoring)
+    template: templates/podmonitor.yaml
+    asserts:
+      - hasDocuments:
+          count: 7
+      - equal:
+          path: metadata.labels.release
+          value: monitoring
+
+  - it: labels every ServiceMonitor with the release the Prometheus selects
+    template: templates/servicemonitor.yaml
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: metadata.labels.release
+          value: monitoring
+
+  - it: selects the controller pods by the labels they carry today
+    template: templates/podmonitor.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value: {app.kubernetes.io/name: device-controller}
+        documentSelector: {path: metadata.name, value: custom-device-controller-monitor}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {app: notebook-controller}
+        documentSelector: {path: metadata.name, value: custom-notebook-controller-monitor}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {app.kubernetes.io/name: profile-controller}
+        documentSelector: {path: metadata.name, value: custom-profile-controller-monitor}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {kustomize.component: devstudio-controller}
+        documentSelector: {path: metadata.name, value: custom-devstudio-controller-monitor}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {kustomize.component: teknoirbot-controller}
+        documentSelector: {path: metadata.name, value: custom-teknoirbot-controller-monitor}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {teknoir.org/part-of: user-controller}
+        documentSelector: {path: metadata.name, value: custom-user-controller-monitor}
+
+  - it: scrapes a controller's manager over plain http and leaves pods with a sidecar to the envoy-stats monitor
+    template: templates/podmonitor.yaml
+    documentSelector: {path: metadata.name, value: custom-user-controller-monitor}
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[0].relabelings
+          value:
+            - action: keep
+              regex: manager
+              sourceLabels: [__meta_kubernetes_pod_container_name]
+            - action: drop
+              regex: istio
+              sourceLabels: [__meta_kubernetes_pod_label_security_istio_io_tlsMode]
+      - notExists:
+          path: spec.podMetricsEndpoints[0].tlsConfig
+      - notExists:
+          path: spec.podMetricsEndpoints[0].scheme
+
+  - it: scrapes the sidecars on their merged port over plain http (no client certificate)
+    template: templates/podmonitor.yaml
+    documentSelector: {path: metadata.name, value: custom-envoy-stats-monitor}
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[0].path
+          value: /stats/prometheus
+      - notExists:
+          path: spec.podMetricsEndpoints[0].tlsConfig
+
+  - it: scrapes backstage-api over mesh mTLS through its Service, in its own namespace only
+    template: templates/servicemonitor.yaml
+    documentSelector: {path: metadata.name, value: custom-backstage-monitor}
+    asserts:
+      - equal:
+          path: spec.endpoints[0]
+          value:
+            port: http-metrics
+            path: /metrics
+            interval: 15s
+            scheme: https
+            tlsConfig:
+              caFile: /etc/prom-certs/root-cert.pem
+              certFile: /etc/prom-certs/cert-chain.pem
+              keyFile: /etc/prom-certs/key.pem
+              insecureSkipVerify: true
+      - equal:
+          path: spec.namespaceSelector
+          value: {matchNames: [teknoir-system]}
+      - equal:
+          path: spec.selector
+          value: {matchLabels: {app: backstage-api}}
+
+  - it: scrapes backstage-api over plain http without meshScrape
+    template: templates/servicemonitor.yaml
+    set:
+      meshScrape.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+      - notExists:
+          path: spec.endpoints[0].scheme
+        documentSelector: {path: metadata.name, value: custom-backstage-monitor}
+      - notExists:
+          path: spec.endpoints[0].tlsConfig
+        documentSelector: {path: metadata.name, value: custom-backstage-monitor}
+
+  - it: renders no monitor of the teamspace Prometheus servers (403 for plain, PERMISSIVE for mTLS)
+    template: templates/servicemonitor.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-istio-component-monitor
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: custom-backstage-monitor
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: monitoring-operator
+        documentIndex: 2

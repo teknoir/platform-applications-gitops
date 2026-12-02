@@ -4,7 +4,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   labels:
-    release: teknoir
+    release: {{ .Release.Name }}
   name: custom-istio-component-monitor
   namespace: {{ $namespace }}
 spec:
@@ -23,29 +23,36 @@ spec:
   targetLabels:
     - app
 
+# No monitor of the teamspace Prometheus servers (custom-prometheus-ns-monitor until 2026-12, never selected): their
+# namespaces answer a plain scrape with 403 (whitelist-namespaces) and are PERMISSIVE, which resets a mesh TLS client.
 ---
+# backstage-api: its OpenTelemetry exporter (http-metrics, 9464). The pod has an Istio sidecar in STRICT teknoir-system,
+# so with meshScrape the scrape goes over mTLS with the certificate of the Prometheus sidecar. Not through Istio metrics
+# merging (port 15020 is plain http for every pod in the cluster, and these series name teamspaces and internal hosts).
+# Prometheus gets in through harbor-allow-internal (teknoir-system) like the other teknoir-system scrapes.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   labels:
-    release: teknoir
-  name: custom-prometheus-ns-monitor
+    release: {{ .Release.Name }}
+  name: custom-backstage-monitor
   namespace: {{ $namespace }}
 spec:
   endpoints:
-    - interval: 15s
-      port: http
-  jobLabel: prometheus-external-search
+    - port: http-metrics
+      path: /metrics
+      interval: 15s
+      {{- if (.Values.meshScrape).enabled }}
+      scheme: https
+      tlsConfig:
+        {{- toYaml .Values.meshScrape.tlsConfig | nindent 8 }}
+      {{- end }}
   namespaceSelector:
-    any: true
+    matchNames:
+      - {{ $namespace | quote }}
   selector:
-    matchExpressions:
-      - key: app
-        operator: In
-        values:
-          - prometheus
-  targetLabels:
-    - app
+    matchLabels:
+      app: backstage-api
 {{- if (.Values.meshScrape).enabled }}
 
 ---
