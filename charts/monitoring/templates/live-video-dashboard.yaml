@@ -1,0 +1,18 @@
+{{- if .Values.dashboards.liveVideo.enabled }}
+# The "Live video" dashboard (dashboards/live-video.json) for Grafana of this namespace. Loaded with .Files.Get, so
+# Grafana's double-brace legend syntax in the dashboard JSON needs no escaping. Same sidecar contract as the dashboards in
+# configmaps.yaml: label promop_grafana_dashboard=true, folder annotation grafana_folder. Grafana stays behind the
+# DENY policy grafana-platform-admin-only (templates/platform-admin-only.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  annotations:
+    grafana_folder: teknoir-custom
+  labels:
+    promop_grafana_dashboard: "true"
+  name: live-video-dashboard
+  namespace: {{ .Values.namespace | default .Release.Namespace }}
+data:
+  live-video.json: |-
+    {{- .Files.Get "dashboards/live-video.json" | nindent 4 }}
+{{- end }}
