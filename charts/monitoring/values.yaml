@@ -582,6 +582,11 @@ kube-prometheus-stack:
 
   ## kube-state-metrics (a mesh workload, STRICT mTLS), see meshScrape
   kube-state-metrics:
+    # kube_pod_labels carries the ZTNA labels of a pod, so the live video dashboard can show the media relays'
+    # CPU and egress (cAdvisor, per opaque wgm-<h> pod) per teamspace and device without scraping the relays.
+    # Only these three keys: every other pod label stays out of the series.
+    metricLabelsAllowlist:
+      - pods=[ztna.teknoir.org/teamspace,ztna.teknoir.org/device,ztna.teknoir.org/component]
     prometheus:
       monitor:
         http:
