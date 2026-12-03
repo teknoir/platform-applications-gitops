@@ -329,3 +329,11 @@ with in-memory sessions: a restart drops every tunnel and clients re-establish t
 - `ztna-device-annotations` also guards `teknoir.org/org-tree-path` and `teknoir.org/org-tree-node-id` on Devices.
 - `ztna-user-org-annotations` guards `teknoir.org/org-tree-member-*` and `org-tree-units-*` on Users; writers are
   values `userOrgAnnotations.writers` plus `system:masters`.
+
+## TeknoirBot client sessions (hub `BOT_CLIENTS`)
+
+- Hub env `BOT_CLIENTS` from `hub.botClients` (`off` by default, `on` with the boolean `true`); the hub refuses to
+  start for anything else, so a non-bool fails the render (`hub.botClients must be true or false`).
+- A bot at Act as me opens tunnels to devices with single-use tickets Backstage mints (Stage 3b,
+  `plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md`). With it off, mint and redeem answer 404
+  `bot_clients_off`; human tunnels are untouched. Off until a release turns it on (G2).

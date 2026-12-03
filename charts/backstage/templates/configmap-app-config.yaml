@@ -87,6 +87,11 @@ data:
 {{- fail (printf "teknoirBots.council.routines.poolPercent must be a whole number from 1 to 50, not %v" $poolPercent) }}
 {{- end }}
 {{- end }}
+{{- /* Device access (plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md): a TeknoirBot at Act as me runs
+       device commands with its creator's rights. Same rule as routines: only the boolean true turns it on; a non-bool
+       renders false (the backend reads it with getOptionalBoolean(...) === true). */}}
+{{- $device := (.council).deviceAccess | default dict }}
+{{- $deviceOn := and (kindIs "bool" $device.enabled) $device.enabled }}
         # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md); needs the bot API above.
         council:
           enabled: true
@@ -94,6 +99,8 @@ data:
           routines:
             enabled: {{ $routinesOn }}
             poolPercent: {{ $poolPercent }}
+          deviceAccess:
+            enabled: {{ $deviceOn }}
 {{- end }}
 {{- end }}
 {{- $fleet := .Values.fleet | default dict }}

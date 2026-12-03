@@ -78,6 +78,10 @@ hub:
   orgGate:
     # Staging: audit in staging-20261017.14 (only would_deny: claude-agent on virtual-2cpu-4gb), enforce since.
     mode: "enforce"
+  # TeknoirBot client sessions (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md): wg-hub env
+  # BOT_CLIENTS (on/off; anything else makes wg-hub refuse to start). A bot at Act as me opens tunnels to devices
+  # with single-use tickets Backstage mints. Off until a release turns it on.
+  botClients: false
 
 # The flags watcher (Deployment wg-flags, same image as the hub, command `flags-watcher`): the only
 # component with access to Device objects.

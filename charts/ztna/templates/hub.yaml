@@ -140,6 +140,9 @@ spec:
             # Org gate (wg-tunnel CanOpen): enforce | audit | off. Fails the render for anything else.
             - name: ORG_GATE_MODE
               value: {{ include "ztna.orgGateMode" . | quote }}
+            # TeknoirBot client sessions (Stage 3b): on/off; the hub refuses to start for anything else.
+            - name: BOT_CLIENTS
+              value: {{ include "ztna.botClients" . | quote }}
             - name: ALLOWED_AZP
               value: {{ .Values.hub.allowedAZP | quote }}
             # Keycloak tokens must also carry this audience (tnctl asks for the optional scope

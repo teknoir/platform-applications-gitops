@@ -136,6 +136,13 @@ teknoirBots:
     routines:
       enabled: false
       poolPercent: 25
+    # Device access (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md): app-config
+    # teknoir.teknoirBots.council.deviceAccess.enabled. TeknoirBots at Act as me run device commands (tnctl exec,
+    # logs, Ansible, tunnels) with their creator's rights. Needs the council on (above); rendered only with it.
+    # Only the boolean true turns it on (a non-bool renders false, as for routines); stays off until a release
+    # turns it on.
+    deviceAccess:
+      enabled: false
 
 # Next-gen fleet pages (backstage-plugin-teknoir-fleet). Both optional.
 fleet:
