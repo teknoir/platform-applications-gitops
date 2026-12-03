@@ -1,0 +1,47 @@
+suite: TeknoirBot device access (the ztna Application's wg-hub kill switch)
+# Stage 3b: one root switch (teknoirbot.council.deviceAccess.enabled) passes hub.botClients to the ztna
+# Application and teknoirBots.council.deviceAccess.enabled to backstage, through app-of-apps.botDeviceAccessEnabled.
+# backstage_test.yaml covers the Backstage side; these pin the ztna side and the project allowlist.
+templates:
+  - templates/ztna.yaml
+tests:
+  - it: passes hub.botClients with every switch on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    documentSelector: {path: metadata.name, value: ztna}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: hub.botClients, value: "true"}}
+
+  - it: passes no hub.botClients with teknoirbot.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: false, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    documentSelector: {path: metadata.name, value: ztna}
+    asserts:
+      - notExists: {path: spec.source.helm.parameters}
+
+  - it: passes no hub.botClients with the agent off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: false}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    documentSelector: {path: metadata.name, value: ztna}
+    asserts:
+      - notExists: {path: spec.source.helm.parameters}
+
+  - it: passes no hub.botClients with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, deviceAccess: {enabled: true}}}}
+    documentSelector: {path: metadata.name, value: ztna}
+    asserts:
+      - notExists: {path: spec.source.helm.parameters}
+
+  - it: passes no hub.botClients with deviceAccess.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: false}}}}
+    documentSelector: {path: metadata.name, value: ztna}
+    asserts:
+      - notExists: {path: spec.source.helm.parameters}
+
+  - it: passes no hub.botClients with deviceAccess.enabled the string "true"
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: "true"}}}}
+    documentSelector: {path: metadata.name, value: ztna}
+    asserts:
+      - notExists: {path: spec.source.helm.parameters}
+
+  - it: renders nothing outside teknoir-cloud, so no ztna parameter
+    set: {project: teknoir-online, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - hasDocuments: {count: 0}

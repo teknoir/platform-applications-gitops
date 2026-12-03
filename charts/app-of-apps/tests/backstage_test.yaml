@@ -54,3 +54,33 @@ tests:
     set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, routines: {enabled: true}}}}
     asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+
+  - it: passes the device access switch with every switch on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with teknoirbot.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: false, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with the agent off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: false}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, deviceAccess: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with deviceAccess.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: false}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with deviceAccess.enabled the string "true"
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: "true"}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
