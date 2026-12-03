@@ -67,6 +67,20 @@ VMs use the public gateway's egress rules) and the teknoir-cloud allowlist. One 
 {{- end -}}
 
 {{/*
+TeknoirBot device access gate (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-device-access.md): renders
+"true" or "". All required: the bot agent gate (teknoirbot.enabled, agent.enabled, ZTNA and the teknoir-cloud
+allowlist), teknoirbot.council.enabled, and teknoirbot.council.deviceAccess.enabled holding the boolean true (the
+string "true" is off, as in charts/backstage). One switch passes both flags, so Backstage and wg-hub cannot disagree:
+  - teknoirBots.council.deviceAccess.enabled to backstage (the device check, grants and the login/sign/ticket routes);
+  - hub.botClients to ztna (the wg-hub env BOT_CLIENTS kill switch).
+*/}}
+{{- define "app-of-apps.botDeviceAccessEnabled" -}}
+{{- $council := (.Values.teknoirbot).council | default dict -}}
+{{- $access := $council.deviceAccess | default dict -}}
+{{- if and (include "app-of-apps.botAgentEnabled" .) $council.enabled (kindIs "bool" $access.enabled) $access.enabled -}}true{{- end -}}
+{{- end -}}
+
+{{/*
 Plugin git mode gate (CI v4 P9.1): renders "true" or "". Both required:
   - profileController.pluginGit.enabled is true in this environment's values (a missing key, false or the string
     "false" is off; only true or "true" is on);

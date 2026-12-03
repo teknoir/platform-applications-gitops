@@ -40,6 +40,13 @@ teknoirbot:
     # Council routines (scheduled council chats, plans/teknoirbot/council-v2-stage2-design); needs the council.
     routines:
       enabled: true
+    # Device access at Act as me (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-device-access.md): a
+    # TeknoirBot in a council turn runs device commands (tnctl exec, logs, Ansible, tunnels) with its creator's
+    # rights. Needs the council. One switch turns on both sides, through app-of-apps.botDeviceAccessEnabled: the
+    # Backstage flag teknoirBots.council.deviceAccess.enabled (charts/backstage) and the wg-hub env BOT_CLIENTS
+    # (charts/ztna hub.botClients). Rollback is a revert of this block.
+    deviceAccess:
+      enabled: true
 
 # ZTNA: WireGuard over STUNner as an alternative to the SSH reverse tunnels (plan:
 # plans/wireguard-ztna-tunnel.md). One switch for the whole feature:

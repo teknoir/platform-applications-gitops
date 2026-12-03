@@ -63,6 +63,13 @@ spec:
         - name: teknoirBots.council.routines.enabled
           value: "true"
 {{- end }}
+{{- if include "app-of-apps.botDeviceAccessEnabled" . }}
+        # Device access at Act as me (Stage 3b, plans/teknoirbot/council-v2-stage3-act/): a bot runs tnctl exec,
+        # logs, Ansible and tunnels on devices with its creator's rights. The same helper passes the matching wg-hub
+        # kill switch (BOT_CLIENTS) to the ztna Application in templates/ztna.yaml.
+        - name: teknoirBots.council.deviceAccess.enabled
+          value: "true"
+{{- end }}
 {{- end }}
 {{- with (.Values.teknoirbot.agent).teamspaceTokensPerDay }}
         # The bots' daily token cap per teamspace, all sources together (chat and routines).

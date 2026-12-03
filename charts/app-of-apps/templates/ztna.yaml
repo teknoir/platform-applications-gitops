@@ -110,6 +110,14 @@ spec:
       valueFiles:
         - values.yaml
         - ../../pins/wg-tunnel.yaml
+{{- if include "app-of-apps.botDeviceAccessEnabled" . }}
+      parameters:
+        # TeknoirBot client sessions (Stage 3b): the wg-hub BOT_CLIENTS kill switch (charts/ztna hub.botClients),
+        # turned on by the same root switch that turns on the Backstage deviceAccess flag (templates/backstage.yaml),
+        # so the two can never disagree.
+        - name: hub.botClients
+          value: "true"
+{{- end }}
 {{- end }}
   project: {{ .Values.project }}
   syncPolicy:
