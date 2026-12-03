@@ -497,6 +497,12 @@ kube-prometheus-stack:
   alertmanager:
     alertmanagerSpec:
       routePrefix: /teknoir-system/alertmanager
+      # Like Prometheus' monitor selectors (prometheusSpec): AlertmanagerConfigs only from platform namespaces.
+      alertmanagerConfigNamespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: In
+            values: [teknoir-system, teknoir-ztna]
       # Prometheus' alert delivery goes to the pod IPs of Alertmanager too (STRICT mTLS), see meshScrape.
       scheme: https
       tlsConfig: *meshTls
@@ -612,6 +618,22 @@ kube-prometheus-stack:
         - name: istio-certs
           mountPath: /etc/prom-certs
           readOnly: true
+
+      ## Only platform namespaces may feed this Prometheus monitors, probes, scrape configs and rules. A
+      ## teamspace that could create a ServiceMonitor or PodMonitor here could write series with any labels,
+      ## which would break the pins the live video summary relies on (job/namespace/exported_namespace in
+      ## backstage liveSummary.ts). Targets may still live anywhere: these select where the monitor objects
+      ## are, not what they scrape. New monitors and rules go into teknoir-system or teknoir-ztna. No
+      ## enforcedNamespaceLabel: it would rewrite the namespace label of every existing cross-namespace scrape.
+      serviceMonitorNamespaceSelector: &platformMonitorNamespaces
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: In
+            values: [teknoir-system, teknoir-ztna]
+      podMonitorNamespaceSelector: *platformMonitorNamespaces
+      probeNamespaceSelector: *platformMonitorNamespaces
+      scrapeConfigNamespaceSelector: *platformMonitorNamespaces
+      ruleNamespaceSelector: *platformMonitorNamespaces
 
       ## Interval between consecutive scrapes.
       ## Defaults to 30s.
