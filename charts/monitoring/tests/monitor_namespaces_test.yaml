@@ -1,0 +1,49 @@
+suite: monitoring monitor namespaces (only platform namespaces may feed Prometheus and Alertmanager)
+release:
+  name: monitoring
+  namespace: teknoir-system
+templates:
+  - charts/kube-prometheus-stack/templates/prometheus/prometheus.yaml
+  - charts/kube-prometheus-stack/templates/alertmanager/alertmanager.yaml
+tests:
+  - it: selects monitors, probes, scrape configs and rules only from teknoir-system and teknoir-ztna
+    template: charts/kube-prometheus-stack/templates/prometheus/prometheus.yaml
+    asserts:
+      - equal:
+          path: spec.serviceMonitorNamespaceSelector
+          value: &platform
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [teknoir-system, teknoir-ztna]
+      - equal:
+          path: spec.podMonitorNamespaceSelector
+          value: *platform
+      - equal:
+          path: spec.probeNamespaceSelector
+          value: *platform
+      - equal:
+          path: spec.scrapeConfigNamespaceSelector
+          value: *platform
+      - equal:
+          path: spec.ruleNamespaceSelector
+          value: *platform
+      # The objects are still picked by the release label inside those namespaces.
+      - equal:
+          path: spec.serviceMonitorSelector
+          value:
+            matchLabels:
+              release: monitoring
+      # No enforcedNamespaceLabel: it would rewrite the namespace label of every cross-namespace scrape.
+      - notExists:
+          path: spec.enforcedNamespaceLabel
+  - it: loads AlertmanagerConfigs only from teknoir-system and teknoir-ztna
+    template: charts/kube-prometheus-stack/templates/alertmanager/alertmanager.yaml
+    asserts:
+      - equal:
+          path: spec.alertmanagerConfigNamespaceSelector
+          value:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [teknoir-system, teknoir-ztna]
