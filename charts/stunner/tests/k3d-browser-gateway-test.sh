@@ -9,8 +9,12 @@
 # ReplicaSet and pod UIDs, the spec of the teknoir-turn / wg-hub objects, the stunnerd config line), then
 #   1. creates stunner-browser-auth-secret and upgrades with browser.enabled=true: the second GatewayClass is Accepted,
 #      Gateway teknoir-turn-browser Programmed, its OWN dataplane Deployment Ready and its stunnerd config routes to
-#      media-relays (the relay pod) and not to wg-hub, while teknoir-turn is untouched (no re-roll, same config);
-#   2. upgrades with browser.enabled=false: the browser objects and their dataplane are gone, teknoir-turn untouched.
+#      media-relays (the relay pod) and not to wg-hub, while teknoir-turn is untouched (no re-roll, same config). The
+#      browser GatewayConfig names its own Dataplane teknoir-browser (metrics endpoint on, same image) with the
+#      ingress-only NetworkPolicy stunner-browser-metrics, and the device Dataplane default keeps enableMetricsEndpoint
+#      false;
+#   2. upgrades with browser.enabled=false: the browser objects, their Dataplane and the NetworkPolicy are gone,
+#      teknoir-turn untouched.
 # UDPRoute status is not asserted (it says BackendNotFound for headless Services, design note): the stunnerd config
 # and logs are the truth.
 #
@@ -175,7 +179,9 @@ wait_for 120 dp_ready teknoir-turn || { echo "dataplane teknoir-turn did not bec
 check "Gateway teknoir-turn Programmed" test "$(gw_cond teknoir-turn Programmed)" = True
 check "GatewayClass $GC_DEV Accepted" test "$(gc_cond "$GC_DEV" Accepted)" = True
 gone gatewayclass "$GC_BROWSER" && gone -n "$NS" gateway teknoir-turn-browser && gone -n "$NS" deploy teknoir-turn-browser \
-  && ok "no browser GatewayClass, Gateway or dataplane with browser.enabled=false" || bad "browser objects exist with browser.enabled=false"
+  && gone dataplanes.stunner.l7mp.io teknoir-browser && gone -n "$NS" networkpolicy stunner-browser-metrics \
+  && ok "no browser GatewayClass, Gateway, dataplane, Dataplane or metrics NetworkPolicy with browser.enabled=false" \
+  || bad "browser objects exist with browser.enabled=false"
 want_dev() { local s; s=$(dp_status teknoir-turn); [[ $s == *'routes=[stunner-system/wg-hub]'* && $s == *"endpoints=[${HUB_IP}:<51820-51820>]"* && $s == *'status=READY'* ]]; }
 wait_for 90 want_dev
 check "teknoir-turn stunnerd lists routes=[wg-hub] with the hub endpoint ${HUB_IP}:51820" want_dev
@@ -217,16 +223,38 @@ if [[ -n $BROWSER_UID && $BEFORE_ID != *"$BROWSER_UID"* && $BROWSER_SEL != "$(dp
   ok "the browser dataplane is its own Deployment and pod, not a teknoir-turn pod"
 else bad "the browser dataplane shares or lacks a pod"; fi
 browser_svc_ok() { "${KC[@]}" -n "$NS" get svc teknoir-turn-browser -o json |
-  jq -e '.spec.type == "LoadBalancer" and (.spec.ports | length == 1) and .spec.ports[0].port == 3479 and .spec.ports[0].protocol == "UDP"'; }
-check "browser Service teknoir-turn-browser is a LoadBalancer on 3479/UDP" browser_svc_ok
+  jq -e '.spec.type == "LoadBalancer" and ([.spec.ports[] | "\(.port)/\(.protocol)"] | sort) == ["3479/UDP", "3480/TCP"]'; }
+# browser.tls.enabled defaults to true (#355): TURN over UDP on 3479 plus the TURN-TCP listener on 3480.
+check "browser Service teknoir-turn-browser is a LoadBalancer on 3479/UDP and 3480/TCP" browser_svc_ok
 BS=$(dp_status teknoir-turn-browser)
 [[ $BS == *'routes=[stunner-system/media-relays]'* ]] && ok "browser stunnerd lists routes=[media-relays]" || bad "browser stunnerd routes: ${BS:0:500}"
 [[ $BS == *"endpoints=[${RELAY_IP}:<8189-8189>]"* ]] && ok "browser route endpoint is the relay pod ${RELAY_IP}:8189 only" || bad "browser route endpoint: ${BS:0:500}"
 [[ $BS != *wg-hub* && $BS != *51820* ]] && ok "browser stunnerd does not name wg-hub or the WireGuard port" || bad "browser stunnerd names wg-hub: ${BS:0:500}"
 [[ $BS == *'realm="browser.stunner.l7mp.io"'* ]] && ok "browser stunnerd uses realm browser.stunner.l7mp.io" || bad "browser stunnerd realm: ${BS:0:300}"
+
+# V3-1: the browser stunnerd runs on its own Dataplane with the metrics endpoint; the device Dataplane default and
+# the teknoir-turn pod are untouched (same image, metrics off, no restart).
+dp_field() { "${KC[@]}" get dataplanes.stunner.l7mp.io "$1" -o jsonpath="{.spec.$2}" 2>/dev/null; }
+check "browser Dataplane teknoir-browser has enableMetricsEndpoint true" test "$(dp_field teknoir-browser enableMetricsEndpoint)" = true
+check "device Dataplane default keeps enableMetricsEndpoint false" test "$(dp_field default enableMetricsEndpoint)" = false
+[[ "$(dp_field teknoir-browser image)" == "$(dp_field default image)" ]] \
+  && ok "browser Dataplane uses the same stunnerd image as default ($(dp_field teknoir-browser image))" \
+  || bad "browser Dataplane image '$(dp_field teknoir-browser image)' differs from default '$(dp_field default image)'"
+check "browser GatewayConfig names Dataplane teknoir-browser" test \
+  "$("${KC[@]}" -n "$NS" get gatewayconfigs.stunner.l7mp.io stunner-browser-gatewayconfig -o jsonpath='{.spec.dataplane}')" = teknoir-browser
+browser_netpol() {
+  "${KC[@]}" -n "$NS" get networkpolicy stunner-browser-metrics -o json |
+    jq -e '.spec.policyTypes == ["Ingress"]
+      and .spec.podSelector.matchLabels == {"stunner.l7mp.io/related-gateway-name":"teknoir-turn-browser"}
+      and ([.spec.ingress[]|select(.from==null)|.ports[]|"\(.protocol)/\(.port)"]|sort) == ["TCP/3480","TCP/8086","UDP/3479"]
+      and ([.spec.ingress[]|select(.from!=null)|{ns:.from[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"],ports:[(.ports//[])[]|"\(.protocol)/\(.port // "all")"]}]|sort_by(.ns)) == [{"ns":"teknoir-media","ports":["UDP/all"]},{"ns":"teknoir-system","ports":["TCP/8080"]}]'
+}
+check "NetworkPolicy stunner-browser-metrics selects only the browser dataplane and admits 8080 (teknoir-system), UDP from teknoir-media, the TURN and health ports" browser_netpol
 S=$(dp_status teknoir-turn)
 [[ $S == *'routes=[stunner-system/wg-hub]'* && $S != *media-relays* ]] && ok "teknoir-turn stunnerd still lists routes=[wg-hub] and not media-relays" || bad "teknoir-turn stunnerd routes: ${S:0:500}"
 sleep 10   # let the operator settle: a late re-render of teknoir-turn would show here
+check "teknoir-turn dataplane pod not restarted by the browser Dataplane (same Deployment, ReplicaSet and pod UID)" \
+  test "$(dp_identity teknoir-turn)" = "$BEFORE_ID"
 same_dev "browser on"
 
 # ---- 3. browser.enabled=false again -------------------------------------------------------------------------------
@@ -236,10 +264,11 @@ echo "== upgrade with browser.enabled=false (the browser objects go away)"
 browser_gone() {
   gone gatewayclass "$GC_BROWSER" && gone -n "$NS" gateway teknoir-turn-browser && gone -n "$NS" gatewayconfigs.stunner.l7mp.io stunner-browser-gatewayconfig \
     && gone -n "$NS" udproutes.stunner.l7mp.io media-relays && gone -n "$NS" deploy teknoir-turn-browser && gone -n "$NS" svc teknoir-turn-browser \
+    && gone dataplanes.stunner.l7mp.io teknoir-browser && gone -n "$NS" networkpolicy stunner-browser-metrics \
     && gone -n "$NS" pods -l "$BROWSER_SEL"
 }
 wait_for 120 browser_gone
-check "browser GatewayClass, GatewayConfig, Gateway, UDPRoute, Deployment, Service and pods removed" browser_gone
+check "browser GatewayClass, GatewayConfig, Gateway, UDPRoute, Deployment, Service, Dataplane, metrics NetworkPolicy and pods removed" browser_gone
 same_dev "browser off"
 check "teknoir-turn still Ready" dp_ready teknoir-turn
 

@@ -1,0 +1,279 @@
+suite: browser TURN metrics (own Dataplane, its NetworkPolicy; device TURN untouched)
+release:
+  name: stunner
+  namespace: stunner-system
+templates:
+  - templates/browser-dataplane.yaml
+  - templates/browser-gateway.yaml
+  - templates/browser-metrics-networkpolicy.yaml
+  - templates/gateway.yaml
+  - charts/stunner/templates/stunner-default-dataplane.yaml
+tests:
+  # V3-1 (plans/live-video): Prometheus metrics of the browser TURN server only. The browser GatewayConfig moves to
+  # its own Dataplane; the device Dataplane default and the teknoir-turn objects keep rendering exactly as before.
+  - it: renders the browser Dataplane with the metrics endpoint on, from the shared dataplane spec
+    template: templates/browser-dataplane.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: apiVersion
+          value: stunner.l7mp.io/v1
+      - equal:
+          path: kind
+          value: Dataplane
+      - equal:
+          path: metadata.name
+          value: teknoir-browser
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "0"
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: SkipDryRunOnMissingResource=true,PruneLast=true
+      # No empty fields the default Dataplane leaves out (an empty affinity would roll the browser stunnerd).
+      - notExists:
+          path: spec.affinity
+      - notExists:
+          path: spec.tolerations
+      - equal:
+          path: spec.enableMetricsEndpoint
+          value: true
+      # Same image pin as stunner.stunnerGatewayOperator.dataplane.spec (one place: values.yaml).
+      - equal:
+          path: spec.image
+          value: "docker.io/l7mp/stunnerd:1.2.1@sha256:a9a06157564d0630a8a95b9eab1307340bc1e710c53c890daff5fd0dfee50617"
+      - equal:
+          path: spec.imagePullPolicy
+          value: IfNotPresent
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.command
+          value: [stunnerd]
+      # The subchart's default Dataplane appends the log format; the k3d tests parse stunnerd's JSON status lines.
+      - equal:
+          path: spec.args
+          value: [-w, --udp-thread-num=4, --log-format=json]
+      - equal:
+          path: spec.terminationGracePeriodSeconds
+          value: 300
+      - equal:
+          path: spec.hostNetwork
+          value: false
+      - equal:
+          path: spec.containerSecurityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+
+  - it: follows browser.metrics.dataplane and the logging format
+    template: templates/browser-dataplane.yaml
+    set:
+      browser.metrics.dataplane: my-browser-dp
+      stunner.logging.dataplane.format: text
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-browser-dp
+      - equal:
+          path: spec.args
+          value: [-w, --udp-thread-num=4, --log-format=text]
+
+  - it: points the browser GatewayConfig at the browser Dataplane by default
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: stunner-browser-gatewayconfig
+    asserts:
+      - equal:
+          path: spec.dataplane
+          value: teknoir-browser
+
+  - it: keeps the browser GatewayConfig as before without metrics (no dataplane field)
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+      browser.metrics.enabled: false
+    documentSelector:
+      path: metadata.name
+      value: stunner-browser-gatewayconfig
+    asserts:
+      - notExists:
+          path: spec.dataplane
+      - equal:
+          path: spec.realm
+          value: browser.stunner.l7mp.io
+
+  - it: renders no browser Dataplane and no NetworkPolicy while browser.metrics.enabled is false
+    set:
+      browser.enabled: true
+      browser.metrics.enabled: false
+    template: templates/browser-dataplane.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no NetworkPolicy while browser.metrics.enabled is false
+    set:
+      browser.enabled: true
+      browser.metrics.enabled: false
+    template: templates/browser-metrics-networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no browser Dataplane while browser.enabled is false
+    set:
+      browser.enabled: false
+    template: templates/browser-dataplane.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: selects only the browser dataplane pod, admits 8080 from teknoir-system and the TURN and health ports
+    template: templates/browser-metrics-networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata
+          value:
+            name: stunner-browser-metrics
+            namespace: stunner-system
+            labels:
+              app.kubernetes.io/part-of: teknoir-ztna
+      # The whole spec: a missing TURN port cuts browser TURN, and app=stunner alone would select teknoir-turn.
+      - equal:
+          path: spec
+          value:
+            podSelector:
+              matchLabels:
+                stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
+            policyTypes: [Ingress]
+            ingress:
+              - from:
+                  - namespaceSelector:
+                      matchLabels:
+                        kubernetes.io/metadata.name: teknoir-system
+                ports:
+                  - {protocol: TCP, port: 8080}
+              - ports:
+                  - {protocol: UDP, port: 3479}
+              - ports:
+                  - {protocol: TCP, port: 3480}
+              - from:
+                  - namespaceSelector:
+                      matchLabels:
+                        kubernetes.io/metadata.name: teknoir-media
+                ports:
+                  - {protocol: UDP}
+              - ports:
+                  - {protocol: TCP, port: 8086}
+
+  - it: follows the browser TURN ports and drops the TURN-TCP rule without TLS
+    template: templates/browser-metrics-networkpolicy.yaml
+    set:
+      browser.port: 3481
+      browser.tls.enabled: false
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: teknoir-system
+              ports:
+                - {protocol: TCP, port: 8080}
+            - ports:
+                - {protocol: UDP, port: 3481}
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: teknoir-media
+              ports:
+                - {protocol: UDP}
+            - ports:
+                - {protocol: TCP, port: 8086}
+
+  - it: keeps the device GatewayConfig off the browser Dataplane when browser metrics are on
+    template: templates/gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: GatewayConfig
+    asserts:
+      - equal:
+          path: metadata.name
+          value: stunner-gatewayconfig
+      - notExists:
+          path: spec.dataplane
+      - equal:
+          path: spec.authRef
+          value: {name: stunner-auth-secret, namespace: stunner-system}
+
+  - it: keeps the device Gateway, its UDPRoute and its class unchanged when the browser metrics are on
+    template: templates/gateway.yaml
+    set:
+      browser.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: spec.gatewayClassName
+          value: stunner-gatewayclass
+        documentSelector:
+          path: kind
+          value: Gateway
+      - equal:
+          path: spec.listeners
+          value:
+            - name: turn-udp
+              port: 3478
+              protocol: TURN-UDP
+              allowedRoutes:
+                namespaces:
+                  from: Same
+        documentSelector:
+          path: kind
+          value: Gateway
+      - equal:
+          path: spec
+          value:
+            parentRefs:
+              - name: teknoir-turn
+            rules:
+              - backendRefs:
+                  - name: wg-hub-pods
+                    namespace: teknoir-ztna
+                    port: 51820
+        documentSelector:
+          path: kind
+          value: UDPRoute
+
+  # The subchart's own Dataplane (the device one, named "default"): our values must keep the metrics endpoint off,
+  # and the browser Dataplane above is the only object that turns it on.
+  - it: keeps the default (device) Dataplane's metrics endpoint off and its image pin as the browser one
+    template: charts/stunner/templates/stunner-default-dataplane.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: default
+      - equal:
+          path: spec.enableMetricsEndpoint
+          value: false
+      - equal:
+          path: spec.image
+          value: "docker.io/l7mp/stunnerd:1.2.1@sha256:a9a06157564d0630a8a95b9eab1307340bc1e710c53c890daff5fd0dfee50617"

@@ -27,6 +27,18 @@ GatewayConfig and the `wg-hub` route do not change.
 | `Gateway teknoir-turn-browser` | listener `turn-udp`, `TURN-UDP`, port 3479; the LoadBalancer and external-traffic-policy annotations of `teknoir-turn` |
 | `UDPRoute media-relays` | one backend: Service `teknoir-media/wg-media-relays`, `port: 8189` (charts/ztna `media.enabled`) |
 
+## Browser TURN metrics (`browser.metrics`, default on)
+
+`templates/browser-dataplane.yaml` and `templates/browser-metrics-networkpolicy.yaml`: Prometheus metrics of the browser
+TURN server only. A cluster-scoped `Dataplane teknoir-browser` copies `stunner.stunnerGatewayOperator.dataplane.spec`
+(one image pin) with `enableMetricsEndpoint: true`, wave "0"; the browser `GatewayConfig` names it in `spec.dataplane`.
+The browser stunnerd serves `:8080/metrics` (container port `metrics-port`), scraped by `charts/monitoring`
+(`stunnerScrape`, PodMonitor `custom-stunner-browser-monitor`, job `stunner-browser`). The device `Dataplane default`
+and `teknoir-turn` render exactly as before (`enableMetricsEndpoint: false`, never restarted). The NetworkPolicy
+`stunner-browser-metrics` selects only the `teknoir-turn-browser` pod and admits TCP 8080 from `teknoir-system`, the TURN
+listeners (UDP 3479, TCP 3480) from anywhere and the health port TCP 8086. Off: no Dataplane, no NetworkPolicy, and the
+browser GatewayConfig stays on `default`, as before.
+
 The hub mints the browser credentials (`charts/ztna` `turn.browser.*`). Tests: `helm unittest charts/stunner` (its
 dependencies are vendored; `scripts/ci/helm-unittest.sh` runs it).
 
