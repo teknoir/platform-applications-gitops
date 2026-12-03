@@ -25,6 +25,13 @@ meshScrape:
     # The workload certificate carries a SPIFFE ID, not the pod IP the target is addressed by.
     insecureSkipVerify: true
 
+# Scrape of the browser TURN server's stunnerd (charts/stunner browser.metrics, plans/live-video V3-1):
+# templates/stunner-podmonitor.yaml selects the browser dataplane pods only (stunner-system, job stunner-browser) on
+# their metrics port, plain http (stunner-system has no sidecars), keeping the stunner_* families. The device TURN
+# dataplane teknoir-turn has no metrics endpoint and is not selected. Off: no PodMonitor.
+stunnerScrape:
+  enabled: true
+
 # Platform monitoring UIs (Grafana, Prometheus, Alertmanager of teknoir-system, routed through the ingress
 # gateway at /teknoir-system/...) for platform administrators only (plans/platform-monitoring-access.md).
 # With this block (templates/platform-admin-only.yaml) each of the three workloads gets

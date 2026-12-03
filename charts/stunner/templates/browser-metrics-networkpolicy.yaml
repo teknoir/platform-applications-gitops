@@ -1,0 +1,74 @@
+{{- /*
+F9 (plans/live-video critique): stunnerd's metrics port must not be readable by every pod. The browser dataplane pod
+is selected by exactly the operator's per-gateway pod label (stunner.l7mp.io/related-gateway-name=<gateway name>), so
+the device dataplane teknoir-turn is never selected; this policy is rendered only with browser.metrics.enabled.
+
+Ingress, ports:
+  1. TCP 8080 (stunnerd's metrics endpoint, DefaultMetricsPort; the dataplane container port "metrics-port") from
+     teknoir-system, where the platform Prometheus runs (charts/monitoring stunner-podmonitor.yaml).
+  2. Every TURN listener of the browser Gateway (templates/browser-gateway.yaml), from anywhere: UDP 3479 (turn-udp)
+     for browsers, TCP 3480 (turn-tcp) for TURN over TLS, which arrives from the Istio ingress in istio-system.
+  3. TCP 8086, the stunnerd health-check port (DefaultHealthCheckPort) the kubelet probes; kube-router already
+     accepts node-local kubelet traffic, this keeps the probes passing on a CNI that does not (as cds-networkpolicy.yaml).
+
+  4. All UDP ports from the namespace of the UDPRoute backend (browser.backend.namespace, the media relays): a relay's ICE
+     checks and media reach stunnerd's relayed ports, and may arrive before stunnerd sent anything to that peer, so
+     conntrack "established" alone is not enough.
+A missing port here cuts browser TURN only, never device TURN.
+*/ -}}
+{{- $b := .Values.browser | default dict -}}
+{{- $m := $b.metrics | default dict -}}
+{{- $tls := $b.tls | default dict -}}
+{{- $dp := .Values.stunner.stunnerGatewayOperator.dataplane.spec | default dict -}}
+{{- if and $b.enabled $m.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stunner-browser-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  # Exactly the browser dataplane pod (the operator's per-gateway pod label); app=stunner alone would also select
+  # the device dataplane teknoir-turn.
+  podSelector:
+    matchLabels:
+      stunner.l7mp.io/related-gateway-name: {{ $b.name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # Prometheus only: the platform Prometheus runs in teknoir-system.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: teknoir-system
+      ports:
+        - protocol: TCP
+          port: 8080
+    # The browser TURN listener (browser-gateway.yaml turn-udp).
+    - ports:
+        - protocol: UDP
+          port: {{ $b.port }}
+    {{- if $tls.enabled }}
+    # TURN over TLS (browser-gateway.yaml turn-tcp, reached through the Istio ingress).
+    - ports:
+        - protocol: TCP
+          port: {{ int $tls.port }}
+    {{- end }}
+    # The media relays (the UDPRoute backend's namespace): every port, so relayed media is never filtered.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ ($b.backend | default dict).namespace | default "teknoir-media" }}
+      # UDP only (every port): relayed media is UDP, and the relays' own egress policy sends only UDP here
+      # (charts/ztna media.yaml); 8080, 8086 and 3480 stay closed to them.
+      ports:
+        - protocol: UDP
+    {{- if not $dp.disableHealthCheck }}
+    # The kubelet's liveness/readiness probes.
+    - ports:
+        - protocol: TCP
+          port: 8086
+    {{- end }}
+{{- end }}

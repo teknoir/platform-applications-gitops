@@ -9,6 +9,7 @@ teknoir-turn and its wg-hub route are not touched.
 {{- $b := .Values.browser | default dict }}
 {{- $be := $b.backend | default dict }}
 {{- $tls := $b.tls | default dict }}
+{{- $m := $b.metrics | default dict }}
 {{- $ra := dict "argocd.argoproj.io/sync-wave" "1" "argocd.argoproj.io/sync-options" "SkipDryRunOnMissingResource=true" }}
 {{- if $b.enabled }}
 ---
@@ -43,6 +44,12 @@ spec:
   authRef:
     name: {{ $b.authSecret }}
     namespace: {{ $ns }}
+  {{- if $m.enabled }}
+  # Its own Dataplane (templates/browser-dataplane.yaml, values browser.metrics): the only stunnerd with the
+  # metrics endpoint on, so the device Dataplane default is not touched. Without metrics the field is absent,
+  # as today.
+  dataplane: {{ $m.dataplane }}
+  {{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway

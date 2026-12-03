@@ -36,6 +36,17 @@ browser:
     name: wg-media-relays
     namespace: teknoir-media
     port: 8189
+  # Prometheus metrics of the browser TURN server only (plans/live-video, V3-1). stunnerd serves them on
+  # :8080/metrics, the dataplane container port the operator always names "metrics-port"; the endpoint is
+  # enabled per Dataplane. So the browser GatewayConfig points at its own Dataplane (teknoir-browser), a copy
+  # of stunner.stunnerGatewayOperator.dataplane.spec with enableMetricsEndpoint true, and the device Dataplane
+  # default stays exactly as it is: the device TURN gateway teknoir-turn carries every tunnel from the field
+  # and must never be re-rendered, restarted or opened up for a scrape. templates/browser-metrics-networkpolicy.yaml
+  # admits :8080 from teknoir-system (Prometheus) only. Off: no Dataplane, no NetworkPolicy, the GatewayConfig
+  # stays on default.
+  metrics:
+    enabled: true
+    dataplane: teknoir-browser
   # TURN over TLS on 443 for browsers that cannot use UDP (plans/nvr-webrtc-cloud-design.md, "TURN over
   # TLS"; templates/browser-tls.yaml). The Istio ingress terminates TLS for <hostPrefix>.<domain> with the
   # wildcard certificate it already serves and forwards plain TCP to a TURN-TCP listener of the Gateway
