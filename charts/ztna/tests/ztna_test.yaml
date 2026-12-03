@@ -1288,6 +1288,36 @@ tests:
       - failedTemplate:
           errorPattern: "quote it"
 
+  - it: keeps BOT_CLIENTS off by default
+    template: templates/hub.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: BOT_CLIENTS, value: "off"}
+
+  - it: sets BOT_CLIENTS on with hub.botClients true
+    template: templates/hub.yaml
+    set:
+      hub.botClients: true
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: BOT_CLIENTS, value: "on"}
+
+  - it: fails the render for a non-boolean hub.botClients
+    template: templates/hub.yaml
+    set:
+      hub.botClients: "yes"
+    asserts:
+      - failedTemplate:
+          errorPattern: "hub.botClients must be true or false, not yes"
+
   - it: fails the render for an unknown org gate mode
     template: templates/hub.yaml
     set:

@@ -31,6 +31,22 @@ bound and the service account has no rights in teamspaces. A new Backstage call 
 first; `tests/rbac_test.yaml` fails on wildcards, impersonation, pods, Secrets without names, roles and service accounts,
 and `tests/k3d-rbac-test.sh` checks the whole matrix on a throwaway cluster.
 
+## TeknoirBot council flags (off)
+
+The council values are rendered into app-config only when `teknoirBots.enabled`, `teknoirBots.agent.enabled` and
+`teknoirBots.council.enabled` are all true:
+
+| Value | app-config | Default | Rule |
+|---|---|---|---|
+| `teknoirBots.council.retentionDays` | `teknoir.teknoirBots.council.retentionDays` | `30` | a whole number 1..365; the backend falls back to 30 for anything else |
+| `teknoirBots.council.routines.enabled` | `teknoir.teknoirBots.council.routines.enabled` | `false` | only the boolean `true`; a non-bool renders `false` |
+| `teknoirBots.council.routines.poolPercent` | `teknoir.teknoirBots.council.routines.poolPercent` | `25` | a whole number 1..50; anything else fails the render |
+| `teknoirBots.council.deviceAccess.enabled` | `teknoir.teknoirBots.council.deviceAccess.enabled` | `false` | only the boolean `true`; a non-bool renders `false` (Stage 3b) |
+
+Device access lets a TeknoirBot at Act as me run device commands (`tnctl exec`, logs, Ansible, tunnels) with its
+creator's rights; both it and routines stay off until a release turns them on
+(`plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md`).
+
 ## Remaining risks (accepted)
 
 - **Devstudios and Notebooks run any image privileged.** The teamspace role lets the service account create and patch
