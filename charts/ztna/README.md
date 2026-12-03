@@ -273,6 +273,21 @@ device-controller (`charts/device-controller ztna.media`, `plugin_wireguard/medi
 credential: mediamtx parses untrusted RTSP from the device and WebRTC from the browser, so it runs outside `teknoir-ztna`
 where the hub trusts the whole namespace.
 
+With `media.metrics.enabled` (default true) and `metrics.serviceMonitor.enabled` (the switch hub metrics already use),
+`templates/media-metrics.yaml` scrapes the per-device pods, copying the hub pattern (`scheme`, `tlsConfig`, interval,
+`release` label from `metrics.serviceMonitor.labels`, and the STRICT `PeerAuthentication` below):
+
+| Object | Notes |
+|---|---|
+| `ServiceMonitor media-relays` | `namespaceSelector.matchNames: [teknoir-media]`; selector `app.kubernetes.io/managed-by=device-controller` + `ztna.teknoir.org/component=media-relay` (the chart's own Service `wg-media-relays` has the component but no `managed-by`); port `http-metrics` (9998); relabelings set `job=media-relay` and `teamspace`/`device` from the Service labels; keeps the `paths*` series (`paths(_readers\|_inbound_bytes\|_outbound_bytes\|_inbound_frames_in_error)?`); `sampleLimit: 500` |
+| `ServiceMonitor media-dialers` | this namespace; selector `managed-by=device-controller` + `component=media-dialer` (the `wgt-*` tunnel Services have `managed-by` but no component and are never selected); port `http-metrics` (8096); `job=media-dialer`; keeps `wg_media_dialer_.*`; `sampleLimit: 100` |
+| `PeerAuthentication media-relay-metrics-strict` | with `metrics.serviceMonitor.tlsConfig`, in `teknoir-media`: selector exactly `ztna.teknoir.org/component=media-relay`, PERMISSIVE, port 9998 STRICT |
+| `PeerAuthentication media-dialer-metrics-strict` | with `metrics.serviceMonitor.tlsConfig`, in this namespace: selector exactly `ztna.teknoir.org/component=media-dialer`, PERMISSIVE, port 8096 STRICT |
+
+A mesh TLS scrape works only on a STRICT port (Prometheus offers no Istio ALPN), and the scrape needs device-controller
+`ztna.media.metricsPrincipals` in the relays' and dialers' AuthorizationPolicies. The selectors are exactly the pairs above,
+so neither the `wgt-*` lifeline pods nor `wg-media-relays` can be selected. Scrape only: nothing here changes what runs.
+
 The browser's TURN credentials come from the hub's status port (`POST /v1/turn/browser`, Backstage service account
 only), minted from a second Secret: `turn.browser.{enabled, secretName, urls, ttl}` renders `TURN_BROWSER_URLS`,
 `TURN_BROWSER_SECRET_REF` and `TURN_BROWSER_TTL`, and the hub Role gets `get` on that one Secret

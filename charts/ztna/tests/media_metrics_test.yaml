@@ -1,0 +1,331 @@
+suite: ztna media metrics
+release:
+  name: ztna
+  namespace: teknoir-ztna
+templates:
+  - templates/media-metrics.yaml
+set:
+  hub.image.tag: "sha-0123abcd@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+  hub.image.leaderElection: true
+tests:
+  # --- Prometheus scrape of the per-device relays and dialers (V3-3): two ServiceMonitors and, with a
+  # tlsConfig, two PeerAuthentications. The PeerAuthentication selectors must be exact: the wgt-* tunnel
+  # pods are the devices' lifeline and carry no component label, so a selector that merely contains
+  # another label could reach them.
+  - it: renders exactly two PeerAuthentications and two ServiceMonitors with the defaults
+    template: templates/media-metrics.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+      - isKind:
+          of: PeerAuthentication
+        documentIndex: 0
+      - isKind:
+          of: PeerAuthentication
+        documentIndex: 1
+      - isKind:
+          of: ServiceMonitor
+        documentIndex: 2
+      - isKind:
+          of: ServiceMonitor
+        documentIndex: 3
+
+  - it: names the relay PeerAuthentication and puts it in the relay namespace
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relay-metrics-strict
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: teknoir-media
+
+  - it: selects the relay pods by exactly the relay component label, never the wgt-* tunnels
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relay-metrics-strict
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            ztna.teknoir.org/component: media-relay
+
+  - it: makes only the relay metrics port 9998 STRICT and leaves the namespace PERMISSIVE
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relay-metrics-strict
+    asserts:
+      - equal:
+          path: spec.mtls.mode
+          value: PERMISSIVE
+      - equal:
+          path: spec.portLevelMtls
+          value:
+            9998:
+              mode: STRICT
+
+  - it: names the dialer PeerAuthentication and puts it in the release namespace
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialer-metrics-strict
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: teknoir-ztna
+
+  - it: selects the dialer pods by exactly the dialer component label, never the wgt-* tunnels
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialer-metrics-strict
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            ztna.teknoir.org/component: media-dialer
+
+  - it: makes only the dialer metrics port 8096 STRICT and leaves the namespace PERMISSIVE
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialer-metrics-strict
+    asserts:
+      - equal:
+          path: spec.mtls.mode
+          value: PERMISSIVE
+      - equal:
+          path: spec.portLevelMtls
+          value:
+            8096:
+              mode: STRICT
+
+  - it: scrapes the relays across the namespace boundary, selecting only managed-by plus component
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relays
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: teknoir-ztna
+      - equal:
+          path: spec.namespaceSelector
+          value:
+            matchNames:
+              - teknoir-media
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/managed-by: device-controller
+            ztna.teknoir.org/component: media-relay
+
+  - it: scrapes the dialer metrics port in the release namespace, selecting managed-by plus component
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialers
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: teknoir-ztna
+      - equal:
+          path: spec.namespaceSelector
+          value:
+            matchNames:
+              - teknoir-ztna
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/managed-by: device-controller
+            ztna.teknoir.org/component: media-dialer
+
+  - it: scrapes over mesh TLS like wg-hub, with the release label Prometheus selects
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relays
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: monitoring
+      - equal:
+          path: spec.endpoints[0].port
+          value: http-metrics
+      - equal:
+          path: spec.endpoints[0].path
+          value: /metrics
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 30s
+      - equal:
+          path: spec.endpoints[0].scheme
+          value: https
+      - equal:
+          path: spec.endpoints[0].tlsConfig
+          value:
+            caFile: /etc/prom-certs/root-cert.pem
+            certFile: /etc/prom-certs/cert-chain.pem
+            keyFile: /etc/prom-certs/key.pem
+            insecureSkipVerify: true
+
+  - it: labels the dialer ServiceMonitor for Prometheus too and scrapes the same way
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialers
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: monitoring
+      - equal:
+          path: spec.endpoints[0].port
+          value: http-metrics
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 30s
+      - equal:
+          path: spec.endpoints[0].scheme
+          value: https
+
+  - it: relabels every relay series with the constant job and the device's teamspace and device labels
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relays
+    asserts:
+      - equal:
+          path: spec.endpoints[0].relabelings
+          value:
+            - action: replace
+              targetLabel: job
+              replacement: media-relay
+            - action: replace
+              sourceLabels:
+                - __meta_kubernetes_service_label_ztna_teknoir_org_teamspace
+              targetLabel: teamspace
+            - action: replace
+              sourceLabels:
+                - __meta_kubernetes_service_label_ztna_teknoir_org_device
+              targetLabel: device
+
+  - it: relabels every dialer series the same way, with job media-dialer
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialers
+    asserts:
+      - equal:
+          path: spec.endpoints[0].relabelings
+          value:
+            - action: replace
+              targetLabel: job
+              replacement: media-dialer
+            - action: replace
+              sourceLabels:
+                - __meta_kubernetes_service_label_ztna_teknoir_org_teamspace
+              targetLabel: teamspace
+            - action: replace
+              sourceLabels:
+                - __meta_kubernetes_service_label_ztna_teknoir_org_device
+              targetLabel: device
+
+  - it: keeps only the relay path series, with a sample limit
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-relays
+    asserts:
+      - equal:
+          path: spec.endpoints[0].metricRelabelings
+          value:
+            - action: keep
+              sourceLabels:
+                - __name__
+              regex: paths(_readers|_inbound_bytes|_outbound_bytes|_inbound_frames_in_error)?
+      - equal:
+          path: spec.sampleLimit
+          value: 500
+
+  - it: keeps only the dialer series, with a lower sample limit
+    template: templates/media-metrics.yaml
+    documentSelector:
+      path: metadata.name
+      value: media-dialers
+    asserts:
+      - equal:
+          path: spec.endpoints[0].metricRelabelings
+          value:
+            - action: keep
+              sourceLabels:
+                - __name__
+              regex: wg_media_dialer_.*
+      - equal:
+          path: spec.sampleLimit
+          value: 100
+
+  - it: follows a changed scrape interval and labels
+    template: templates/media-metrics.yaml
+    set:
+      metrics.serviceMonitor.interval: 60s
+    documentSelector:
+      path: metadata.name
+      value: media-relays
+    asserts:
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 60s
+
+  - it: renders nothing when media.metrics.enabled is false
+    template: templates/media-metrics.yaml
+    set:
+      media.metrics.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing when media.enabled is false
+    template: templates/media-metrics.yaml
+    set:
+      media.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing when metrics.serviceMonitor.enabled is false
+    template: templates/media-metrics.yaml
+    set:
+      metrics.serviceMonitor.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no PeerAuthentication without a tlsConfig (plaintext scrape, nothing to make STRICT)
+    template: templates/media-metrics.yaml
+    set:
+      metrics.serviceMonitor.tlsConfig: null
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: ServiceMonitor
+        documentIndex: 0
+      - isKind:
+          of: ServiceMonitor
+        documentIndex: 1
+
+  - it: scrapes in plaintext when scheme and tlsConfig are empty
+    template: templates/media-metrics.yaml
+    set:
+      metrics.serviceMonitor.scheme: ""
+      metrics.serviceMonitor.tlsConfig: null
+    documentSelector:
+      path: metadata.name
+      value: media-relays
+    asserts:
+      - notExists:
+          path: spec.endpoints[0].scheme
+      - notExists:
+          path: spec.endpoints[0].tlsConfig
