@@ -42,6 +42,16 @@ platformAdminOnly:
   # Principal of the user ingress gateway (never the -public gateway, which has no login).
   gatewayPrincipal: cluster.local/ns/istio-system/sa/istio-ingressgateway
 
+# Grafana dashboards of this chart, one ConfigMap each (templates/live-video-dashboard.yaml). Grafana loads them
+# from their label (promop_grafana_dashboard) into folder grafana_folder and stays behind the DENY policy
+# grafana-platform-admin-only (platformAdminOnly above), so a dashboard is for platform administrators only.
+dashboards:
+  # "Live video": browser live video reports (backstage-api's teknoir_live_* series, best effort), the ZTNA
+  # hub's media sessions and denials and the media relays' CPU and egress per teamspace/device. The relay panels
+  # join kube_pod_labels' ztna.teknoir.org labels (metricLabelsAllowlist of kube-state-metrics, separate change).
+  liveVideo:
+    enabled: true
+
 kube-prometheus-stack:
   namespaceOverride: "teknoir-system"
   fullnameOverride: "monitoring"
