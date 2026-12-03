@@ -37,6 +37,40 @@ tests:
           path: data["live-video.json"]
           pattern: '"title": "Live video"'
 
+  - it: carries the relay, dialer and shared browser TURN panels
+    template: templates/live-video-dashboard.yaml
+    asserts:
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Viewers per teamspace"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Relay video in / out \(Mbit/s\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Dialers"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Open camera connections"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Dialer sessions by result \(per hour\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Browser TURN \(STUNner, shared\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Allocations"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Connections by listener"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Traffic by listener \(Mbit/s\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Viewers and egress per camera"'
+
   - it: follows .Values.namespace when it is set
     template: templates/live-video-dashboard.yaml
     set:
