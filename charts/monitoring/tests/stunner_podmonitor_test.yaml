@@ -38,7 +38,8 @@ tests:
               scheme: http
               interval: 30s
               relabelings:
-                - targetLabel: job
+                - action: replace
+                  targetLabel: job
                   replacement: stunner-browser
               metricRelabelings:
                 - sourceLabels: [__name__]
