@@ -62,6 +62,11 @@ spec:
         # Council routines (plans/teknoirbot/council-v2-stage2-design): scheduled council chats on a bot.
         - name: teknoirBots.council.routines.enabled
           value: "true"
+{{- if (.Values.teknoirbot.council.routines.problemTriggers).enabled }}
+        # Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): a routine can start when a fleet problem opens.
+        - name: teknoirBots.council.routines.problemTriggers.enabled
+          value: "true"
+{{- end }}
 {{- end }}
 {{- if include "app-of-apps.botDeviceAccessEnabled" . }}
         # Device access at Act as me (Stage 3b, plans/teknoirbot/council-v2-stage3-act/): a bot runs tnctl exec,

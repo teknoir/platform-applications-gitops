@@ -136,6 +136,12 @@ teknoirBots:
     routines:
       enabled: false
       poolPercent: 25
+      # Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): app-config
+      # teknoir.teknoirBots.council.routines.problemTriggers.enabled. A routine can start when a fleet problem opens
+      # on a robot the bot can see. Needs routines on. Only the boolean true turns it on (a non-bool renders false);
+      # stays off until a release turns it on.
+      problemTriggers:
+        enabled: false
     # Device access (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md): app-config
     # teknoir.teknoirBots.council.deviceAccess.enabled. TeknoirBots at Act as me run device commands (tnctl exec,
     # logs, Ansible, tunnels) with their creator's rights. Needs the council on (above); rendered only with it.

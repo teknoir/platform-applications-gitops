@@ -92,6 +92,11 @@ data:
        renders false (the backend reads it with getOptionalBoolean(...) === true). */}}
 {{- $device := (.council).deviceAccess | default dict }}
 {{- $deviceOn := and (kindIs "bool" $device.enabled) $device.enabled }}
+{{- /* Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): a routine can start when a fleet problem
+       opens on a robot the bot can see. Same rule as device access: only the boolean true turns it on; rendered
+       inside routines whether or not routines are on (the backend ANDs them). */}}
+{{- $problem := $routines.problemTriggers | default dict }}
+{{- $problemOn := and (kindIs "bool" $problem.enabled) $problem.enabled }}
         # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md); needs the bot API above.
         council:
           enabled: true
@@ -99,6 +104,8 @@ data:
           routines:
             enabled: {{ $routinesOn }}
             poolPercent: {{ $poolPercent }}
+            problemTriggers:
+              enabled: {{ $problemOn }}
           deviceAccess:
             enabled: {{ $deviceOn }}
 {{- end }}

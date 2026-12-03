@@ -55,6 +55,27 @@ tests:
     asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
 
+  - it: passes no problem triggers parameter with the default values
+    set: {project: teknoir-cloud, ztna.enabled: true}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: passes the problem triggers switch with routines on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, routines: {enabled: true, problemTriggers: {enabled: true}}}}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: does not pass problem triggers with routines off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, routines: {enabled: false, problemTriggers: {enabled: true}}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: does not pass problem triggers with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, routines: {enabled: true, problemTriggers: {enabled: true}}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
   - it: passes the device access switch with every switch on
     set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
     asserts:
