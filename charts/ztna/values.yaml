@@ -160,6 +160,14 @@ media:
     # charts/stunner browser.name). Not the device gateway teknoir-turn.
     turnPodLabels:
       stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
+  # Scrape of the per-device relays (mediamtx, port http-metrics 9998) and dialers (8096), with
+  # metrics.serviceMonitor.enabled (templates/media-metrics.yaml): two ServiceMonitors plus, with
+  # metrics.serviceMonitor.tlsConfig, two PeerAuthentications that make those two metrics ports
+  # STRICT. It needs device-controller ztna.media.metricsPrincipals (V3-2, live): without it the
+  # relays' and dialers' AuthorizationPolicies admit no scraper. Scrape only: nothing here changes
+  # what the pods serve.
+  metrics:
+    enabled: true
 
 # Who writes the access policy (admission policy, RBAC). device-controller's service account
 # is charts/device-controller serviceAccount.name in the namespace of that Application.
