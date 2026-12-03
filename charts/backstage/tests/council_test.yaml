@@ -144,6 +144,65 @@ tests:
           path: data["app-config.prod-env.yaml"]
           pattern: 'routines:'
 
+  - it: keeps problem triggers off by default inside routines
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'routines:\n\s+enabled: false\n\s+poolPercent: 25\n\s+problemTriggers:\n\s+enabled: false\n'
+
+  - it: turns problem triggers on with the boolean true
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.problemTriggers.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'problemTriggers:\n\s+enabled: true\n'
+
+  - it: renders problem triggers without routines on (the backend ANDs them)
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.problemTriggers.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'routines:\n\s+enabled: false\n\s+poolPercent: 25\n\s+problemTriggers:\n\s+enabled: true\n'
+
+  - it: keeps problem triggers off when enabled is the string "true", not a boolean
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: true
+      teknoirBots.council.routines.problemTriggers.enabled: "true"
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'problemTriggers:\n\s+enabled: false\n'
+
+  - it: renders no problemTriggers key with the council off
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+      teknoirBots.council.enabled: false
+      teknoirBots.council.routines.problemTriggers.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'problemTriggers:'
+
   - it: keeps device access off by default and renders it inside the council block
     template: templates/configmap-app-config.yaml
     set:
@@ -153,7 +212,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["app-config.prod-env.yaml"]
-          pattern: 'routines:\n\s+enabled: false\n\s+poolPercent: 25\n\s+deviceAccess:\n\s+enabled: false\n'
+          pattern: 'routines:\n\s+enabled: false\n\s+poolPercent: 25\n\s+problemTriggers:\n\s+enabled: false\n\s+deviceAccess:\n\s+enabled: false\n'
 
   - it: turns device access on with the boolean true
     template: templates/configmap-app-config.yaml
