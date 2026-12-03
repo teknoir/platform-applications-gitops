@@ -32,7 +32,9 @@ spec:
       scheme: http
       interval: 30s
       relabelings:
-        - targetLabel: job
+        # action spelled out: the CRD defaults it to replace, and a missing default keeps ArgoCD OutOfSync.
+        - action: replace
+          targetLabel: job
           replacement: stunner-browser
       metricRelabelings:
         - sourceLabels: [__name__]
