@@ -260,7 +260,7 @@ tests:
     asserts:
       - matchRegex:
           path: data.ZTNA
-          pattern: '"media":\{"enabled":true,"metricsPrincipals":\[\],"relayImage":"bluenviron/mediamtx:1\.21\.4@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc","relayNamespace":"teknoir-media"'
+          pattern: '"media":\{"enabled":true,"metricsPrincipals":\["cluster\.local/ns/teknoir-system/sa/monitoring-prometheus"\],"relayImage":"bluenviron/mediamtx:1\.21\.4@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc","relayNamespace":"teknoir-media"'
 
   - it: renders the media block of the ZTNA JSON when enabled
     template: templates/configmap.yaml
@@ -271,7 +271,7 @@ tests:
     asserts:
       - matchRegex:
           path: data.ZTNA
-          pattern: '"media":\{"enabled":true,"metricsPrincipals":\[\],"relayImage":"harbor.teknoir.cloud/proxy/mediamtx:1\.21\.4@sha256:5+","relayNamespace":"teknoir-media","viewerPrincipals":\["cluster\.local/ns/teknoir-system/sa/backstage-api"\]\}'
+          pattern: '"media":\{"enabled":true,"metricsPrincipals":\["cluster\.local/ns/teknoir-system/sa/monitoring-prometheus"\],"relayImage":"harbor.teknoir.cloud/proxy/mediamtx:1\.21\.4@sha256:5+","relayNamespace":"teknoir-media","viewerPrincipals":\["cluster\.local/ns/teknoir-system/sa/backstage-api"\]\}'
 
   - it: takes the media principals, the relay namespace and (here) the empty metrics list from values
     template: templates/configmap.yaml

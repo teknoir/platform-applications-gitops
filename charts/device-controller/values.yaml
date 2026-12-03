@@ -247,7 +247,9 @@ ztna:
     # metrics port 9998 ([] leaves the metrics rule off).
     viewerPrincipals:
       - cluster.local/ns/teknoir-system/sa/backstage-api
-    metricsPrincipals: []
+    # Prometheus (kube-prometheus-stack in teknoir-system) scrapes the relays and dialers (plans/live-video V3-2).
+    metricsPrincipals:
+      - cluster.local/ns/teknoir-system/sa/monitoring-prometheus
 
 # Hardware fleet pointers (fleet/README.md, CI v4 P8.5): class -> {revision}. Filled by the fleet/<class>.yaml
 # values files the device-controller Application passes; empty in a bare render.
