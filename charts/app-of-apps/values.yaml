@@ -42,9 +42,9 @@ teknoirbot:
       enabled: true
       # Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): a routine can start when a fleet
       # problem opens; needs routines. Backstage flag teknoirBots.council.routines.problemTriggers.enabled.
-      # Rollback is setting this back to false.
+      # On for staging since Stage 4a G2 (2026-12-04). Rollback is a revert of that PR.
       problemTriggers:
-        enabled: false
+        enabled: true
     # Device access at Act as me (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-device-access.md): a
     # TeknoirBot in a council turn runs device commands (tnctl exec, logs, Ansible, tunnels) with its creator's
     # rights. Needs the council. One switch turns on both sides, through app-of-apps.botDeviceAccessEnabled: the
