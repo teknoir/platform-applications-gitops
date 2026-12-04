@@ -94,7 +94,6 @@ autoPromotion:
     # profile-plugin-observatory (CI v4 P9.1 S7, public ghcr): the first pins ship each repo's main HEAD (CI and test
     # tooling only since the hand pins); a pin restarts that workload in every teamspace with the plugin.
     observatory-wss-mqtt: true
-    observatory-snapshot-exporter: true
     observatory-media-service: true
 
 staging:
@@ -269,7 +268,7 @@ groups:
     sameCommit: false
     images:
       - {component: observatory-event-processing-app, poll: harbor.teknoir.cloud/teknoir/observatory-event-processing-app, repository: harbor.teknoir.cloud/teknoir/observatory-event-processing-app, key: historianStreams.image.version, style: tag, files: [plugins/charts/profile-plugin-historian/values.yaml]}
-  # The observatory plugin images (CI v4 P9.1 S7), one group per source repo, all three pinned in the same
+  # The observatory plugin images (CI v4 P9.1 S7), one group per source repo, both pinned in the same
   # plugins/charts/profile-plugin-observatory/values.yaml. These images are PUBLIC on ghcr (no Harbor mirror), so
   # poll = repository = ghcr.io/teknoir/<image>. No autoPromotion.pins entry yet: Kargo does not pin them on its own.
   - name: observatory-wss-mqtt
@@ -277,11 +276,6 @@ groups:
     sameCommit: false
     images:
       - {component: observatory-wss-mqtt, poll: ghcr.io/teknoir/observatory-wss-mqtt, repository: ghcr.io/teknoir/observatory-wss-mqtt, key: wssMqtt.image.version, style: tag, files: [plugins/charts/profile-plugin-observatory/values.yaml]}
-  - name: observatory-snapshot-exporter
-    enabled: true
-    sameCommit: false
-    images:
-      - {component: observatory-snapshot-exporter, poll: ghcr.io/teknoir/observatory-snapshot-exporter, repository: ghcr.io/teknoir/observatory-snapshot-exporter, key: snapshotExporter.image.version, style: tag, files: [plugins/charts/profile-plugin-observatory/values.yaml]}
   - name: observatory-media-service
     enabled: true
     sameCommit: false
