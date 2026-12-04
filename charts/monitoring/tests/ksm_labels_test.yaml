@@ -1,0 +1,12 @@
+suite: monitoring kube-state-metrics pod labels (ZTNA labels for the live video dashboard)
+release:
+  name: monitoring
+  namespace: teknoir-system
+templates:
+  - charts/kube-prometheus-stack/charts/kube-state-metrics/templates/deployment.yaml
+tests:
+  - it: exports only the three ZTNA pod labels in kube_pod_labels
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --metric-labels-allowlist=pods=[ztna.teknoir.org/teamspace,ztna.teknoir.org/device,ztna.teknoir.org/component]

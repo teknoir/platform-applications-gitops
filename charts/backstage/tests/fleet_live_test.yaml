@@ -1,0 +1,155 @@
+suite: backstage fleet live video frontend switches (fleet.live)
+# fleet.live: WebRTC live video on the fleet pages (plans/nvr-webrtc-cloud-design.md). The frontend turns tiles
+# live through three runtime switches; the backend hands the browser a WHEP URL. The hub mints the browser's
+# TURN credentials, so the switch needs ztna.enabled; the render fails without it (second suite below).
+templates:
+  - templates/configmap-app-config.yaml
+  - templates/deployment.yaml
+
+# The pins the backstage Application passes (charts/app-of-apps/templates/backstage.yaml): the chart values
+# carry empty image keys now that Kargo writes the pins (scripts/images.yaml).
+values:
+  - ../../../pins/backstage.yaml
+tests:
+  - it: renders no live env vars and no live config by default
+    asserts:
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'live:'
+        template: templates/configmap-app-config.yaml
+      - notExists:
+          path: 'spec.template.spec.containers[0].env[?(@.name=="APP_CONFIG_teknoir_fleet_live_enabled")]'
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+      - notExists:
+          path: 'spec.template.spec.containers[0].env[?(@.name=="APP_CONFIG_teknoir_fleet_live_idleAfterMinutes")]'
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+      - notExists:
+          path: 'spec.template.spec.containers[0].env[?(@.name=="APP_CONFIG_teknoir_fleet_live_maxTiles")]'
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+
+  - it: renders without fleet.live at all (no chart default to lean on)
+    set:
+      fleet: null
+    asserts:
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'live:'
+        template: templates/configmap-app-config.yaml
+      - notExists:
+          path: 'spec.template.spec.containers[0].env[?(@.name=="APP_CONFIG_teknoir_fleet_live_enabled")]'
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+
+  - it: sets only the frontend switch when enabled, with ztna on
+    set:
+      ztna.enabled: true
+      fleet.live.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: APP_CONFIG_teknoir_fleet_live_enabled, value: "true"}
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+      # 0 keeps the frontend defaults, so the idle and maxTiles env vars stay out
+      - notExists:
+          path: 'spec.template.spec.containers[0].env[?(@.name=="APP_CONFIG_teknoir_fleet_live_idleAfterMinutes")]'
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+      - notExists:
+          path: 'spec.template.spec.containers[0].env[?(@.name=="APP_CONFIG_teknoir_fleet_live_maxTiles")]'
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+
+  - it: passes idleAfterMinutes and maxTiles as strings when set
+    set:
+      ztna.enabled: true
+      fleet.live.enabled: true
+      fleet.live.idleAfterMinutes: 5
+      fleet.live.maxTiles: 8
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: APP_CONFIG_teknoir_fleet_live_enabled, value: "true"}
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: APP_CONFIG_teknoir_fleet_live_idleAfterMinutes, value: "5"}
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: APP_CONFIG_teknoir_fleet_live_maxTiles, value: "8"}
+        template: templates/deployment.yaml
+        documentSelector: {path: metadata.name, value: backstage}
+
+  - it: renders relayUrlTemplate under teknoir.fleet.live, and the fleet block even with nothing else in it
+    template: templates/configmap-app-config.yaml
+    set:
+      fleet.prometheusUrlTemplate: ""
+      fleet.access.enabled: false
+      fleet.registryMirror.host: ""
+      fleet.live.relayUrlTemplate: "https://relay.example.com/{name}/media/{camera}/whep"
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '\n  fleet:\n    live:\n      relayUrlTemplate: "https://relay\.example\.com/\{name\}/media/\{camera\}/whep"\n'
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: 'registryMirror|prometheusUrlTemplate|access:'
+
+---
+suite: backstage fleet live video validation (fleet.live)
+# The chart fails at render time, like fleet.registryMirror.host: a bad value would otherwise reach the running
+# backend or a browser that cannot connect. The configmap alone here: deployment.yaml includes it, which would
+# attribute the render error to deployment.yaml and the failedTemplate assert would find no failed document.
+templates:
+  - templates/configmap-app-config.yaml
+values:
+  - ../../../pins/backstage.yaml
+tests:
+  - it: fails to render a relayUrlTemplate without /whep
+    set:
+      fleet.live.relayUrlTemplate: "https://relay.example.com/{name}/{camera}"
+    asserts:
+      - failedTemplate:
+          errorPattern: "fleet.live.relayUrlTemplate must end with /whep"
+
+  - it: fails to render a relayUrlTemplate without {camera}
+    set:
+      fleet.live.relayUrlTemplate: "https://relay.example.com/{name}/whep"
+    asserts:
+      - failedTemplate:
+          errorPattern: "fleet.live.relayUrlTemplate must contain both \\{name\\} and \\{camera\\}"
+
+  - it: fails to render a relayUrlTemplate without an http(s) scheme
+    set:
+      fleet.live.relayUrlTemplate: "ftp://relay.example.com/{name}/{camera}/whep"
+    asserts:
+      - failedTemplate:
+          errorPattern: "fleet.live.relayUrlTemplate must start with http:// or https://"
+
+  - it: fails to render maxTiles above 64
+    set:
+      fleet.live.maxTiles: 65
+    asserts:
+      - failedTemplate:
+          errorPattern: "fleet.live.maxTiles must be an integer 0..64"
+
+  - it: fails to render a negative idleAfterMinutes
+    set:
+      fleet.live.idleAfterMinutes: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: "fleet.live.idleAfterMinutes must be an integer 0..1440"
+
+  - it: fails to render live video without ztna
+    set:
+      ztna.enabled: false
+      fleet.live.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "live video needs ztna.enabled: the hub mints the browser TURN credentials"

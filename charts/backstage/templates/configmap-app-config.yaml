@@ -75,10 +75,39 @@ data:
 {{- end }}
 {{- end }}
 {{- if and .enabled (.agent).enabled (.council).enabled }}
+{{- /* Routines (plans/teknoirbot/council-v2-stage2-design): enabled only on the boolean true; poolPercent is the
+       routines' share of a bot's daily tokens (1..50, default 25), so chat keeps the rest. Validate at render time so a
+       bad value fails here, not in the running backend. */}}
+{{- $routines := (.council).routines | default dict }}
+{{- $routinesOn := and (kindIs "bool" $routines.enabled) $routines.enabled }}
+{{- $poolPercent := 25 }}
+{{- if hasKey $routines "poolPercent" }}
+{{- $poolPercent = $routines.poolPercent }}
+{{- if or (ne (toString (atoi (toString $poolPercent))) (toString $poolPercent)) (lt (atoi (toString $poolPercent)) 1) (gt (atoi (toString $poolPercent)) 50) }}
+{{- fail (printf "teknoirBots.council.routines.poolPercent must be a whole number from 1 to 50, not %v" $poolPercent) }}
+{{- end }}
+{{- end }}
+{{- /* Device access (plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md): a TeknoirBot at Act as me runs
+       device commands with its creator's rights. Same rule as routines: only the boolean true turns it on; a non-bool
+       renders false (the backend reads it with getOptionalBoolean(...) === true). */}}
+{{- $device := (.council).deviceAccess | default dict }}
+{{- $deviceOn := and (kindIs "bool" $device.enabled) $device.enabled }}
+{{- /* Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): a routine can start when a fleet problem
+       opens on a robot the bot can see. Same rule as device access: only the boolean true turns it on; rendered
+       inside routines whether or not routines are on (the backend ANDs them). */}}
+{{- $problem := $routines.problemTriggers | default dict }}
+{{- $problemOn := and (kindIs "bool" $problem.enabled) $problem.enabled }}
         # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md); needs the bot API above.
         council:
           enabled: true
           retentionDays: {{ .council.retentionDays | default 30 | int }}
+          routines:
+            enabled: {{ $routinesOn }}
+            poolPercent: {{ $poolPercent }}
+            problemTriggers:
+              enabled: {{ $problemOn }}
+          deviceAccess:
+            enabled: {{ $deviceOn }}
 {{- end }}
 {{- end }}
 {{- $fleet := .Values.fleet | default dict }}
@@ -86,6 +115,34 @@ data:
 {{- $mirror := $fleet.registryMirror | default dict }}
 {{- $mirrorSecret := $mirror.secret | default dict }}
 {{- $mirrorHost := $mirror.host | default "" | trim | lower }}
+{{- /* Live video (fleet.live): validate at render time, as for registryMirror, so a bad value fails here
+       instead of in the running backend or in a browser that cannot connect. */}}
+{{- $live := $fleet.live | default dict }}
+{{- if $live.enabled }}
+{{- if not (.Values.ztna).enabled }}
+{{- fail "fleet.live.enabled: live video needs ztna.enabled: the hub mints the browser TURN credentials" }}
+{{- end }}
+{{- end }}
+{{- $idle := $live.idleAfterMinutes | default 0 }}
+{{- if or (ne (toString (atoi (toString $idle))) (toString $idle)) (lt (atoi (toString $idle)) 0) (gt (atoi (toString $idle)) 1440) }}
+{{- fail (printf "fleet.live.idleAfterMinutes must be an integer 0..1440 (0 = the frontend default, 10), not %v" $idle) }}
+{{- end }}
+{{- $tiles := $live.maxTiles | default 0 }}
+{{- if or (ne (toString (atoi (toString $tiles))) (toString $tiles)) (lt (atoi (toString $tiles)) 0) (gt (atoi (toString $tiles)) 64) }}
+{{- fail (printf "fleet.live.maxTiles must be an integer 0..64 (0 = the frontend default, 16), not %v" $tiles) }}
+{{- end }}
+{{- $relay := $live.relayUrlTemplate | default "" | trim }}
+{{- if $relay }}
+{{- if not (or (hasPrefix "http://" $relay) (hasPrefix "https://" $relay)) }}
+{{- fail (printf "fleet.live.relayUrlTemplate must start with http:// or https://, not %q" $relay) }}
+{{- end }}
+{{- if not (hasSuffix "/whep" $relay) }}
+{{- fail (printf "fleet.live.relayUrlTemplate must end with /whep (the WHEP endpoint), not %q" $relay) }}
+{{- end }}
+{{- if not (and (contains "{name}" $relay) (contains "{camera}" $relay)) }}
+{{- fail (printf "fleet.live.relayUrlTemplate must contain both {name} and {camera}, not %q" $relay) }}
+{{- end }}
+{{- end }}
 {{- if $mirrorHost }}
 {{- /* The backend's own check (registryMirror.ts): it refuses to start on a bad host, so fail at render time instead.
        DNS labels with an optional port 1-65535; never "none" (tnctl reads that as "remove the registries.yaml"). */}}
@@ -97,10 +154,14 @@ data:
 {{- fail (printf "fleet.registryMirror.host must be a host name such as harbor.teknoir.cloud with an optional port 1-65535 (no scheme or path, not none), not %q" $mirror.host) }}
 {{- end }}
 {{- end }}
-{{- if or $fleet.prometheusUrlTemplate $access.enabled $mirrorHost }}
+{{- if or $fleet.prometheusUrlTemplate $access.enabled $mirrorHost $relay }}
       fleet:
 {{- with $fleet.prometheusUrlTemplate }}
         prometheusUrlTemplate: {{ . | quote }}
+{{- end }}
+{{- with $relay }}
+        live:
+          relayUrlTemplate: {{ . | quote }}
 {{- end }}
 {{- if $mirrorHost }}
         # Device credentials carry the teamspace's Harbor pull-through cache (plans/harbor-proxy-staging.md

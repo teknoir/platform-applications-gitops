@@ -1,0 +1,57 @@
+suite: stunner browser TURN PodMonitor (browser stunnerd metrics only, never the device dataplane)
+release:
+  name: monitoring
+  namespace: teknoir-system
+templates:
+  - templates/stunner-podmonitor.yaml
+tests:
+  - it: scrapes the browser dataplane's metrics port over plain http as job stunner-browser, keeping stunner_*
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: apiVersion
+          value: monitoring.coreos.com/v1
+      - equal:
+          path: kind
+          value: PodMonitor
+      - equal:
+          path: metadata
+          value:
+            name: custom-stunner-browser-monitor
+            namespace: teknoir-system
+            labels:
+              release: monitoring
+      # Both labels are the operator's dataplane pod labels; the gateway label selects teknoir-turn-browser only.
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app: stunner
+            stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value: [stunner-system]
+      - equal:
+          path: spec.podMetricsEndpoints
+          value:
+            - port: metrics-port
+              scheme: http
+              interval: 30s
+              relabelings:
+                - action: replace
+                  targetLabel: job
+                  replacement: stunner-browser
+              metricRelabelings:
+                - sourceLabels: [__name__]
+                  regex: stunner_.*
+                  action: keep
+      - equal:
+          path: spec.sampleLimit
+          value: 2000
+
+  - it: renders nothing when stunnerScrape.enabled is false
+    set:
+      stunnerScrape.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

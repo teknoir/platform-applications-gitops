@@ -5,11 +5,14 @@ release:
 templates:
   - templates/gateway.yaml
   - templates/browser-gateway.yaml
+  - templates/browser-tls.yaml
 tests:
   # plans/nvr-webrtc-cloud-design.md: a second STUNner realm for the browser's WebRTC camera path,
   # off by default. The device gateway teknoir-turn and its wg-hub route must not change.
   - it: renders nothing new while browser.enabled is false
     template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: false
     asserts:
       - hasDocuments:
           count: 0
@@ -158,6 +161,7 @@ tests:
     template: templates/browser-gateway.yaml
     set:
       browser.enabled: true
+      browser.tls.enabled: false
     documentSelector:
       path: kind
       value: Gateway
@@ -189,6 +193,142 @@ tests:
       - equal:
           path: metadata.annotations["stunner.l7mp.io/disable-health-check-expose"]
           value: "true"
+      - notExists:
+          path: metadata.annotations["stunner.l7mp.io/enable-mixed-protocol-lb"]
+
+  # TURN over TLS (templates/browser-tls.yaml): the TURN-TCP listener and the mixed-protocol annotation
+  # come together (without the annotation the listener gets no Service port and the Gateway is not
+  # Programmed).
+  - it: adds the TURN-TCP listener on 3480 together with the mixed-protocol annotation by default
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: Gateway
+    asserts:
+      - equal:
+          path: spec.listeners
+          value:
+            - name: turn-udp
+              port: 3479
+              protocol: TURN-UDP
+              allowedRoutes:
+                namespaces:
+                  from: Same
+            - name: turn-tcp
+              port: 3480
+              protocol: TURN-TCP
+              allowedRoutes:
+                namespaces:
+                  from: Same
+      - equal:
+          path: metadata.annotations["stunner.l7mp.io/enable-mixed-protocol-lb"]
+          value: "true"
+
+  - it: serves the TCP listener with the same UDPRoute (no sectionName) and the same realm
+    template: templates/browser-gateway.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: UDPRoute
+    asserts:
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: teknoir-turn-browser
+
+  - it: terminates TLS for turn-tls.<domain> on the ingress that owns 443, with the wildcard certificate
+    template: templates/browser-tls.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: Gateway
+    asserts:
+      - equal:
+          path: metadata
+          value:
+            name: turn-tls
+            namespace: istio-system
+            labels:
+              app.kubernetes.io/part-of: teknoir-ztna
+      - equal:
+          path: spec
+          value:
+            selector:
+              istio: ingressgateway
+            servers:
+              - port: {number: 443, name: tls-turn, protocol: TLS}
+                hosts: ["stunner-system/turn-tls.teknoir.cloud"]
+                tls: {mode: SIMPLE, credentialName: teknoir-cloud-wildcard-tls}
+
+  - it: forwards the decrypted TCP only to the browser Gateway's TURN-TCP port
+    template: templates/browser-tls.yaml
+    set:
+      browser.enabled: true
+    documentSelector:
+      path: kind
+      value: VirtualService
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: stunner-system
+      - equal:
+          path: spec
+          value:
+            hosts: ["turn-tls.teknoir.cloud"]
+            gateways: ["istio-system/turn-tls"]
+            tcp:
+              - match: [{port: 443}]
+                route:
+                  - destination:
+                      host: teknoir-turn-browser.stunner-system.svc.cluster.local
+                      port: {number: 3480}
+
+  - it: takes the domain, host prefix, port and certificate from values
+    template: templates/browser-tls.yaml
+    set:
+      browser.enabled: true
+      domain: example.org
+      browser.tls.hostPrefix: relay
+      browser.tls.port: 4480
+      browser.tls.istio.credentialName: my-cert
+    asserts:
+      - equal:
+          path: spec.servers[0].hosts
+          value: ["stunner-system/relay.example.org"]
+        documentIndex: 0
+      - equal:
+          path: spec.servers[0].tls.credentialName
+          value: my-cert
+        documentIndex: 0
+      - equal:
+          path: spec.hosts
+          value: ["relay.example.org"]
+        documentIndex: 1
+      - equal:
+          path: spec.tcp[0].route[0].destination.port.number
+          value: 4480
+        documentIndex: 1
+
+  - it: renders no TLS ingress while browser.tls.enabled or browser.enabled is false
+    template: templates/browser-tls.yaml
+    set:
+      browser.enabled: true
+      browser.tls.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no TLS ingress without the browser gateway
+    template: templates/browser-tls.yaml
+    set:
+      browser.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: routes the browser TURN allocation only to the media relay Service
     template: templates/browser-gateway.yaml

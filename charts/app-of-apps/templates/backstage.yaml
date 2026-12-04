@@ -37,6 +37,13 @@ spec:
           value: "true"
         - name: fleet.access.writes
           value: "true"
+        # Live camera video over WebRTC in the fleet pages (plans/nvr-webrtc-cloud-design.md step 4): WHEP through
+        # each device's media relay in teknoir-media and browser TURN credentials from the hub. Only in this release:
+        # the relays' AuthorizationPolicy (charts/device-controller ztna.media.viewerPrincipals) and the hub's
+        # turn_browser route admit only SA backstage-api. Kill switch: remove these lines (tiles fall back to
+        # websocket frames).
+        - name: fleet.live.enabled
+          value: "true"
 {{- if (.Values.teknoirbot).enabled }}
         # TeknoirBots: the Bots page and the device Desktop tab (charts/backstage teknoirBots). Only in this release:
         # it runs as SA backstage-api, the bot fence's portal identity (charts/teknoirbot-controller
@@ -51,6 +58,28 @@ spec:
         # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md).
         - name: teknoirBots.council.enabled
           value: "true"
+{{- if (.Values.teknoirbot.council.routines).enabled }}
+        # Council routines (plans/teknoirbot/council-v2-stage2-design): scheduled council chats on a bot.
+        - name: teknoirBots.council.routines.enabled
+          value: "true"
+{{- if (.Values.teknoirbot.council.routines.problemTriggers).enabled }}
+        # Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): a routine can start when a fleet problem opens.
+        - name: teknoirBots.council.routines.problemTriggers.enabled
+          value: "true"
+{{- end }}
+{{- end }}
+{{- if include "app-of-apps.botDeviceAccessEnabled" . }}
+        # Device access at Act as me (Stage 3b, plans/teknoirbot/council-v2-stage3-act/): a bot runs tnctl exec,
+        # logs, Ansible and tunnels on devices with its creator's rights. The same helper passes the matching wg-hub
+        # kill switch (BOT_CLIENTS) to the ztna Application in templates/ztna.yaml.
+        - name: teknoirBots.council.deviceAccess.enabled
+          value: "true"
+{{- end }}
+{{- end }}
+{{- with (.Values.teknoirbot.agent).teamspaceTokensPerDay }}
+        # The bots' daily token cap per teamspace, all sources together (chat and routines).
+        - name: teknoirBots.agent.model.teamspaceTokensPerDay
+          value: {{ . | int | quote }}
 {{- end }}
 {{- end }}
 {{- end }}

@@ -1,0 +1,44 @@
+{{- /*
+Scrape of the browser TURN server (charts/stunner browser.metrics, plans/live-video V3-1). Its own Dataplane enables
+stunnerd's metrics endpoint on :8080/metrics (container port "metrics-port") and a NetworkPolicy in stunner-system admits
+that port from teknoir-system only. Plain http: stunner-system has no sidecars (istio-injection disabled). The selector
+needs both labels the STUNner operator sets on every managed dataplane pod; the gateway label picks the browser gateway
+teknoir-turn-browser, never the device dataplane teknoir-turn (which carries no metrics endpoint).
+
+A constant job ("stunner-browser"), set with a relabeling: a pod label must not name the job (same reasoning as
+custom-envoy-stats-monitor). Only the stunner_* families are kept.
+*/ -}}
+{{- if (.Values.stunnerScrape).enabled }}
+{{- $namespace := .Values.namespace | default .Release.Namespace }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  labels:
+    release: {{ .Release.Name }}
+  name: custom-stunner-browser-monitor
+  namespace: {{ $namespace }}
+spec:
+  # The STUNner dataplanes run in stunner-system (charts/app-of-apps/templates/ztna.yaml).
+  namespaceSelector:
+    matchNames:
+      - "stunner-system"
+  selector:
+    matchLabels:
+      app: stunner
+      stunner.l7mp.io/related-gateway-name: "teknoir-turn-browser"
+  podMetricsEndpoints:
+    - port: metrics-port
+      scheme: http
+      interval: 30s
+      relabelings:
+        # action spelled out: the CRD defaults it to replace, and a missing default keeps ArgoCD OutOfSync.
+        - action: replace
+          targetLabel: job
+          replacement: stunner-browser
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: stunner_.*
+          action: keep
+  sampleLimit: 2000
+{{- end }}

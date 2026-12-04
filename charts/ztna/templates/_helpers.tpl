@@ -42,6 +42,16 @@ system:serviceaccount:{{ .Values.deviceController.namespace }}:{{ .Values.device
 system:serviceaccount:{{ .Release.Namespace }}:wg-flags
 {{- end -}}
 
+{{/* hub.botClients: on (true) | off (false, also when unset); anything else fails the render. */}}
+{{- define "ztna.botClients" -}}
+{{- $b := .Values.hub.botClients -}}
+{{- if kindIs "invalid" $b -}}{{- $b = false -}}{{- end -}}
+{{- if not (kindIs "bool" $b) -}}
+{{- fail (printf "hub.botClients must be true or false, not %v" $b) -}}
+{{- end -}}
+{{- ternary "on" "off" $b -}}
+{{- end -}}
+
 {{/* hub.keycloak.audienceMode: enforce (default) | transition; anything else fails the render. */}}
 {{- define "ztna.keycloakAudienceMode" -}}
 {{- $m := (.Values.hub.keycloak).audienceMode -}}

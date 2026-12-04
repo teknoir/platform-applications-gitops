@@ -156,13 +156,13 @@ tests:
       - equal: {path: 'metadata.labels.site', value: karlstad}
       - matchRegex: {path: 'spec.device', pattern: '^(orin-agx-32gb-se|rpi4-white-se|rtx2000-ada-128gb-se|orin-agx-64gb-se)$'}
 
-  - it: pins the Robot apps to nextgen's head as of the move (1ea24b5f)
+  - it: pins vision-station-01's apps to the commit with the ROS 2 humanoid camera, its NVR and rtdetr-only Triton (f03bf6e)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
-      - equal: {path: 'spec.applications[0].revision', value: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742}
+      - equal: {path: 'spec.applications[0].revision', value: e24888b618dffb6754fc652b862e691dbaf302b5}
 
   - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
     templates:
@@ -171,7 +171,37 @@ tests:
     asserts:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
-      - equal: {path: 'spec.applications[0].revision', value: 3f097a094244c70f48b207fc907cc7fdc2462464}
+      - equal: {path: 'spec.applications[0].revision', value: e24888b618dffb6754fc652b862e691dbaf302b5}
+
+  - it: runs the NVR, Triton and Observatory pipeline on mobile-01 (camera on its Raspberry Pi)
+    templates:
+      - templates/platform-robots.yaml
+    documentSelector: {path: metadata.name, value: mobile-01}
+    asserts:
+      - equal: {path: spec.type, value: mobile-robot}
+      - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
+      - equal: {path: 'spec.applications[0].revision', value: e24888b618dffb6754fc652b862e691dbaf302b5}
+
+  - it: labels the robots with real NVR cameras, so they get no mock cameras
+    templates:
+      - templates/platform-robots.yaml
+    asserts:
+      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
+        documentSelector: {path: metadata.name, value: vision-station-01}
+      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
+        documentSelector: {path: metadata.name, value: vision-station-02}
+      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
+        documentSelector: {path: metadata.name, value: mobile-01}
+
+  - it: leaves the robots with NVR cameras out of the mock cameras and vision
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: mock-vision}
+    asserts:
+      - equal: {path: 'spec.selector.matchExpressions[0].values', value: [vision-station, vision-station-jetson, mobile-robot]}
+      - equal:
+          path: 'spec.selector.matchExpressions[1]'
+          value: {key: teknoir.org/cameras, operator: NotIn, values: [nvr]}
 
   - it: keeps the mock DAS selector, node role and Backstage annotations
     templates:
@@ -210,9 +240,9 @@ tests:
       - equal: {path: 'metadata.labels["teknoir.org/fleet"]', value: nvidia-rtx}
       - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
       - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
-      - equal: {path: 'spec.applications[0].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
+      - equal: {path: 'spec.applications[0].revision', value: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882}
       - equal: {path: 'spec.applications[1].path', value: fleets/gpu-nvidia/gpu-metrics.yaml}
-      - equal: {path: 'spec.applications[1].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
+      - equal: {path: 'spec.applications[1].revision', value: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882}
 
   - it: renders the fleet revision on every application of an entry with fleet
     templates:
@@ -357,7 +387,7 @@ tests:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
     asserts:
-      - equal: {path: metadata.labels, value: {gpu: jetson, site: karlstad, teknoir.org/hw-class: jetson-orin}}
+      - equal: {path: metadata.labels, value: {gpu: jetson, site: karlstad, teknoir.org/cameras: nvr, teknoir.org/hw-class: jetson-orin}}
       - equal: {path: 'metadata.annotations["teknoir.org/managed-by"]', value: gitops}
 
   - it: refuses a Robot entry that sets teknoir.org/managed-by as a label

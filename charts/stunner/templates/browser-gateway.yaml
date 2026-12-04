@@ -8,6 +8,8 @@ teknoir-turn and its wg-hub route are not touched.
 {{- $gw := .Values.gateway }}
 {{- $b := .Values.browser | default dict }}
 {{- $be := $b.backend | default dict }}
+{{- $tls := $b.tls | default dict }}
+{{- $m := $b.metrics | default dict }}
 {{- $ra := dict "argocd.argoproj.io/sync-wave" "1" "argocd.argoproj.io/sync-options" "SkipDryRunOnMissingResource=true" }}
 {{- if $b.enabled }}
 ---
@@ -42,6 +44,12 @@ spec:
   authRef:
     name: {{ $b.authSecret }}
     namespace: {{ $ns }}
+  {{- if $m.enabled }}
+  # Its own Dataplane (templates/browser-dataplane.yaml, values browser.metrics): the only stunnerd with the
+  # metrics endpoint on, so the device Dataplane default is not touched. Without metrics the field is absent,
+  # as today.
+  dataplane: {{ $m.dataplane }}
+  {{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -57,6 +65,11 @@ metadata:
     stunner.l7mp.io/disable-health-check-expose: "true"
     stunner.l7mp.io/service-type: LoadBalancer
     stunner.l7mp.io/external-traffic-policy: "local"
+    {{- if $tls.enabled }}
+    # Without it the operator publishes one transport protocol per Service: the TURN-TCP listener
+    # would get no port and the Gateway would turn Programmed=False (templates/browser-tls.yaml).
+    stunner.l7mp.io/enable-mixed-protocol-lb: "true"
+    {{- end }}
 spec:
   gatewayClassName: {{ $b.gatewayClass }}
   listeners:
@@ -67,6 +80,16 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    {{- if $tls.enabled }}
+    # TURN over TLS: the Istio ingress terminates TLS on 443 and sends plain TCP here
+    # (templates/browser-tls.yaml). The UDPRoute below has no sectionName, so it serves both.
+    - name: turn-tcp
+      port: {{ int $tls.port }}
+      protocol: TURN-TCP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- end }}
 ---
 # The only thing a browser's TURN allocation can reach: the WebRTC ICE port of the media relays. The
 # backend is in another namespace; STUNner's own UDPRoute allows that without a ReferenceGrant.

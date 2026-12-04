@@ -30,10 +30,28 @@ teknoirbot:
   # Turn on only with a backstage-api image that serves /api/device/bot/v1 and checks the Host header.
   agent:
     enabled: true
+    # The bots' daily token cap per teamspace, chat and routines together (Backstage
+    # teknoir.teknoirBots.agent.model.teamspaceTokensPerDay); unset = no cap.
+    teamspaceTokensPerDay: 20000000
   # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md). Needs teknoirbot.agent.enabled; turns on the
   # Backstage council config (teknoirBots.council.enabled).
   council:
     enabled: true
+    # Council routines (scheduled council chats, plans/teknoirbot/council-v2-stage2-design); needs the council.
+    routines:
+      enabled: true
+      # Problem triggers (Stage 4a, plans/teknoirbot/routine-alert-triggers): a routine can start when a fleet
+      # problem opens; needs routines. Backstage flag teknoirBots.council.routines.problemTriggers.enabled.
+      # On for staging since Stage 4a G2 (2026-12-04). Rollback is a revert of that PR.
+      problemTriggers:
+        enabled: true
+    # Device access at Act as me (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-device-access.md): a
+    # TeknoirBot in a council turn runs device commands (tnctl exec, logs, Ansible, tunnels) with its creator's
+    # rights. Needs the council. One switch turns on both sides, through app-of-apps.botDeviceAccessEnabled: the
+    # Backstage flag teknoirBots.council.deviceAccess.enabled (charts/backstage) and the wg-hub env BOT_CLIENTS
+    # (charts/ztna hub.botClients). Rollback is a revert of this block.
+    deviceAccess:
+      enabled: true
 
 # ZTNA: WireGuard over STUNner as an alternative to the SSH reverse tunnels (plan:
 # plans/wireguard-ztna-tunnel.md). One switch for the whole feature:

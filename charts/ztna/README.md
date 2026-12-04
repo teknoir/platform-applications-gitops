@@ -105,10 +105,11 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   A label or name on the old or the new object counts (relabelling does not escape).
   `ztna.teknoir.org/flags` or `ztna-flags-*` only by `system:serviceaccount:teknoir-ztna:wg-flags`, and the hub and the
   watcher write no ConfigMap of the other kinds.
-- `ztna-workloads`: CREATE and UPDATE of pods, deployments, replicasets, statefulsets, daemonsets, jobs and cronjobs in
-  `teknoir-ztna` and `stunner-system` only by device-controller, ArgoCD's application controller, the stunner operator
+- `ztna-workloads`: CREATE and UPDATE of pods, replicationcontrollers, deployments, replicasets, statefulsets, daemonsets, jobs and cronjobs in
+  `teknoir-ztna`, `stunner-system` and `teknoir-media` (the live-video relays) only by device-controller, ArgoCD's application controller, the stunner operator
   (`admission.workloadCreators` in values) and `system:serviceaccount:kube-system:*` / `system:kube-controller-manager` (the
-  replicaset and job controllers create the pods). A compromised UI can neither run its own pod as `wg-hub` nor patch the
+  replicaset and job controllers create the pods). In `teknoir-media` only device-controller and kube-system: ArgoCD and
+  the stunner operator have nothing to create there. A compromised UI can neither run its own pod as `wg-hub` nor patch the
   hub image.
   One carve-out (`hub.leaderElection.enabled`): `system:serviceaccount:teknoir-ztna:wg-hub` may UPDATE a pod of the hub
   (old labels `app.kubernetes.io/name=wg-hub` and `app.kubernetes.io/component=hub`, in `teknoir-ztna`), changing only
@@ -119,8 +120,18 @@ Backstage's service account can write Devices and Users in every teamspace, so R
 - `ztna-hub-lease`: the Lease `wg-hub` (`hub.leaderElection.lease`) is created, updated and deleted only by the wg-hub
   service account (and by namespace teardown); the hub writes no other Lease. Backstage's `teknoir-admin` cannot take the
   leadership (impersonation stays the accepted risk below).
-- `ztna-no-token-mint`: TokenRequest (`serviceaccounts/token`) for `wg-hub`, `wg-flags` and the terminal accounts `wgt-*`
-  only by `system:node:*` (the kubelet's projected tokens) and kube-system identities.
+- `ztna-no-token-mint`: TokenRequest (`serviceaccounts/token`) for `wg-hub`, `wg-flags`, the terminal accounts `wgt-*`
+  and the live-video accounts `wgm-*`, in `teknoir-ztna` and `teknoir-media`, only by `system:node:*` (the kubelet's
+  projected tokens) and kube-system identities; a legacy token Secret (type `kubernetes.io/service-account-token`) for
+  any of them only by kube-system (kube-controller-manager would fill in a token that never expires).
+- `ztna-delegate-accounts` (`admission.delegateAccounts.enabled`, default on): CREATE and UPDATE of a service account in
+  `teknoir-ztna` or `teknoir-media` that is named `wgt-*` or `wgm-*` (also by `generateName`), labelled
+  `app.kubernetes.io/managed-by=device-controller`, or annotated `ztna.teknoir.org/namespace` or
+  `ztna.teknoir.org/device`, on the old or the new object, only by device-controller and kube-system identities
+  (system:masters is not exempt, but like every policy here it checks the username, so impersonating device-controller
+  or a kube-system account passes). Those annotations are the hub's only binding of a delegated (`wgt-`) or media
+  (`wgm-`) session to a device. DELETE is not matched: it only ends the account's sessions, and device-controller makes
+  the account again.
 - `ztna-device-annotations` (phase 2): on `devices.teknoir.org` CREATE and UPDATE, any add, change or removal of a
   `ztna.teknoir.org/*` annotation (wireguard enable, approved identity, trusted host key, compromised and health flags,
   reenroll) is denied unless the user is the Backstage backend (`system:serviceaccount:teknoir-system:backstage-api`,
@@ -128,8 +139,8 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   `default-editor`, which can edit Devices and would otherwise bypass the Backstage admin gate. Other annotations and
   DELETE are unaffected, and so is the status subresource. Unlike the other policies, `system:masters` is exempt here.
 - `ztna-no-exec`: no `pods/exec`, `pods/attach`, `pods/portforward` CONNECT and no `pods/ephemeralcontainers`
-  update in `teknoir-ztna` and `stunner-system`, for anyone (system:masters included; the hub holds session keys in
-  memory and stunnerd the TURN secret).
+  update in `teknoir-ztna`, `stunner-system` and `teknoir-media`, for anyone (system:masters included; the hub holds
+  session keys in memory, stunnerd the TURN secret, and a media relay parses device RTSP and browser WebRTC).
 - **ArgoCD is not blocked.** The policy and identity ConfigMaps are written at runtime, not by Git, and the chart
   renders no ConfigMap. **Namespace teardown**: the namespace controller deletes the ConfigMaps as itself, so DELETE is
   allowed while the namespace is `Terminating`. The Namespace itself carries `Prune=false,Delete=false`, so removing the
@@ -255,12 +266,27 @@ brokers the sessions; this chart owns the parts that are not per device:
 | `Namespace teknoir-media` | `istio-injection: enabled`, kept on removal (`Prune=false,Delete=false`), like `teknoir-ztna` |
 | `ConfigMap wg-media-relay` | the one static `mediamtx.yml`: WebRTC/WHEP `:8889`, ICE UDP `:8189`, metrics `:9998`, everything else off. One path `~^(wgm-[0-9a-f]{20})/<camera>$` whose source is `teknoir-ztna/<wgm-hash>:8554/<camera>`, on demand (`media.relay.*`: `maxReaders`, both on-demand timeouts, `logLevel`) |
 | `Service wg-media-relays` | headless (`clusterIP: None`, `publishNotReadyAddresses: true`), selector `ztna.teknoir.org/component=media-relay`, UDP `8189` `webrtc-ice`: the only backend of the browser TURN gateway (`charts/stunner browser.enabled`) |
-| `NetworkPolicy media-relay` | only with `media.networkPolicy.enabled` (a later release: on EKS it needs a CNI that enforces it) |
+| `NetworkPolicy media-relay` | with `media.networkPolicy.enabled` (on by default since 2026-12-01; on EKS it needs a CNI that enforces it and lets kubelet probes through): ingress WHEP `8889` from the Backstage backend pods (`whepPodLabels`), metrics `9998` and the Istio-merged `15020` from `metricsNamespace`, ICE UDP `8189` from the browser TURN dataplane pods (`turnPodLabels`); egress DNS, istiod `15012`, RTSP `8554` to the media dialers in teknoir-ztna, UDP to the browser TURN dataplane. No kubelet rule: k3s' kube-router accepts traffic from the pod's own node |
 
 The relay pods themselves (ServiceAccount, Deployment, Service, AuthorizationPolicy, one set per device) are created by
 device-controller (`charts/device-controller ztna.media`, `plugin_wireguard/media.go`), not here. A relay holds no
 credential: mediamtx parses untrusted RTSP from the device and WebRTC from the browser, so it runs outside `teknoir-ztna`
 where the hub trusts the whole namespace.
+
+With `media.metrics.enabled` (default true) and `metrics.serviceMonitor.enabled` (the switch hub metrics already use),
+`templates/media-metrics.yaml` scrapes the per-device pods, copying the hub pattern (`scheme`, `tlsConfig`, interval,
+`release` label from `metrics.serviceMonitor.labels`, and the STRICT `PeerAuthentication` below):
+
+| Object | Notes |
+|---|---|
+| `ServiceMonitor media-relays` | `namespaceSelector.matchNames: [teknoir-media]`; selector `app.kubernetes.io/managed-by=device-controller` + `ztna.teknoir.org/component=media-relay` (the chart's own Service `wg-media-relays` has the component but no `managed-by`); port `http-metrics` (9998); relabelings set `job=media-relay` and `teamspace`/`device` from the Service labels; keeps the `paths*` series (`paths(_readers\|_inbound_bytes\|_outbound_bytes\|_inbound_frames_in_error)?`); `sampleLimit: 500` |
+| `ServiceMonitor media-dialers` | this namespace; selector `managed-by=device-controller` + `component=media-dialer` (the `wgt-*` tunnel Services have `managed-by` but no component and are never selected); port `http-metrics` (8096); `job=media-dialer`; keeps `wg_media_dialer_.*`; `sampleLimit: 100` |
+| `PeerAuthentication media-relay-metrics-strict` | with `metrics.serviceMonitor.tlsConfig`, in `teknoir-media`: selector exactly `ztna.teknoir.org/component=media-relay`, PERMISSIVE, port 9998 STRICT |
+| `PeerAuthentication media-dialer-metrics-strict` | with `metrics.serviceMonitor.tlsConfig`, in this namespace: selector exactly `ztna.teknoir.org/component=media-dialer`, PERMISSIVE, port 8096 STRICT |
+
+A mesh TLS scrape works only on a STRICT port (Prometheus offers no Istio ALPN), and the scrape needs device-controller
+`ztna.media.metricsPrincipals` in the relays' and dialers' AuthorizationPolicies. The selectors are exactly the pairs above,
+so neither the `wgt-*` lifeline pods nor `wg-media-relays` can be selected. Scrape only: nothing here changes what runs.
 
 The browser's TURN credentials come from the hub's status port (`POST /v1/turn/browser`, Backstage service account
 only), minted from a second Secret: `turn.browser.{enabled, secretName, urls, ttl}` renders `TURN_BROWSER_URLS`,
@@ -318,3 +344,11 @@ with in-memory sessions: a restart drops every tunnel and clients re-establish t
 - `ztna-device-annotations` also guards `teknoir.org/org-tree-path` and `teknoir.org/org-tree-node-id` on Devices.
 - `ztna-user-org-annotations` guards `teknoir.org/org-tree-member-*` and `org-tree-units-*` on Users; writers are
   values `userOrgAnnotations.writers` plus `system:masters`.
+
+## TeknoirBot client sessions (hub `BOT_CLIENTS`)
+
+- Hub env `BOT_CLIENTS` from `hub.botClients` (`off` by default, `on` with the boolean `true`); the hub refuses to
+  start for anything else, so a non-bool fails the render (`hub.botClients must be true or false`).
+- A bot at Act as me opens tunnels to devices with single-use tickets Backstage mints (Stage 3b,
+  `plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md`). With it off, mint and redeem answer 404
+  `bot_clients_off`; human tunnels are untouched. Off until a release turns it on (G2).

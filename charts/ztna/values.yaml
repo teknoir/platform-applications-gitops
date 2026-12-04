@@ -78,6 +78,10 @@ hub:
   orgGate:
     # Staging: audit in staging-20261017.14 (only would_deny: claude-agent on virtual-2cpu-4gb), enforce since.
     mode: "enforce"
+  # TeknoirBot client sessions (Stage 3b, plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md): wg-hub env
+  # BOT_CLIENTS (on/off; anything else makes wg-hub refuse to start). A bot at Act as me opens tunnels to devices
+  # with single-use tickets Backstage mints. Off until a release turns it on.
+  botClients: false
 
 # The flags watcher (Deployment wg-flags, same image as the hub, command `flags-watcher`): the only
 # component with access to Device objects.
@@ -103,13 +107,20 @@ turn:
   # infra/scripts/gen-stunner-auth-secret.sh --context <ctx> --name stunner-browser-auth-secret.
   # Rotate it separately from stunner-auth-secret (which resets every device tunnel).
   browser:
-    enabled: false
+    enabled: true
     secretName: stunner-browser-auth-secret
-    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty: one server,
+    # ICE servers the browser gets (comma-joined into TURN_BROWSER_URLS). Empty:
     # turn:turn.<domain>:<port>?transport=udp (port = the Gateway teknoir-turn-browser, charts/stunner
-    # browser.port).
+    # browser.port), plus the TURN over TLS URL of tls below.
     urls: []
     port: 3479
+    # With urls empty, also turns:<hostPrefix>.<domain>:<port>?transport=tcp: TURN over TLS on 443, which
+    # the Istio ingress terminates and forwards to the TURN-TCP listener (charts/stunner browser.tls;
+    # same Secret and realm). On since 2026-12-01 (design step 7).
+    tls:
+      enabled: true
+      hostPrefix: turn-tls
+      port: 443
     # Lifetime of the minted credential (TURN_BROWSER_TTL).
     ttl: 1h
 
@@ -118,22 +129,45 @@ turn:
 # gateway (charts/stunner browser.*) sends ICE traffic to. The per-device relays (one mediamtx pod
 # each) are created by device-controller (charts/device-controller ztna.media); nothing here runs a
 # workload. Off: the render is unchanged.
-# Turn it on only together with the admission policies for teknoir-media and the wgm- accounts
-# (templates/admission.yaml, design step #11): without them nothing stops a token mint or exec there.
+# The admission policies cover teknoir-media and the wgm- accounts whether media is on or off
+# (templates/admission.yaml: token mint, exec, workloads, ztna-delegate-accounts).
 media:
-  enabled: false
+  enabled: true
   relay:
     # Readers one relay path serves at once (one RTSP/TCP connection per watched camera).
     maxReaders: 16
     sourceOnDemandStartTimeout: 10s
     sourceOnDemandCloseAfter: 10s
     logLevel: info
-  # The design ships the isolation in a later release: on EKS it needs a CNI that enforces
-  # NetworkPolicy.
+  # Isolation of the relay pods (templates/media.yaml, NetworkPolicy media-relay): ingress only
+  # WHEP from the Backstage backend, metrics from metricsNamespace and ICE from the browser TURN
+  # dataplane; egress only DNS, istiod, the media dialers' RTSP and the browser TURN dataplane. On
+  # since 2026-12-01 (design step 5). No rule admits the kubelet: k3s' kube-router accepts traffic
+  # from the pod's own node, so probes pass. On EKS it needs a CNI that enforces NetworkPolicy and
+  # lets kubelet probes through (check before turning it on there).
   networkPolicy:
-    enabled: false
-    # Where Prometheus runs (it scrapes the relay's metrics on 9998).
+    enabled: true
+    # Where Prometheus runs: the Istio-merged scrape on 15020 (PodMonitor custom-envoy-stats-monitor)
+    # and mediamtx's own 9998 (only reachable once device-controller ztna.media metricsPrincipals
+    # admits a scraper in the relay AuthorizationPolicy).
     metricsNamespace: teknoir-system
+    # The Backstage backend pods that proxy WHEP (namespace teknoir-system); the relay
+    # AuthorizationPolicy admits only their service account.
+    # Helm merges maps: to drop a default label, set it to null.
+    whepPodLabels:
+      app: backstage-api
+    # The browser TURN dataplane pods in stunner-system (the label the STUNner operator sets;
+    # charts/stunner browser.name). Not the device gateway teknoir-turn.
+    turnPodLabels:
+      stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
+  # Scrape of the per-device relays (mediamtx, port http-metrics 9998) and dialers (8096), with
+  # metrics.serviceMonitor.enabled (templates/media-metrics.yaml): two ServiceMonitors plus, with
+  # metrics.serviceMonitor.tlsConfig, two PeerAuthentications that make those two metrics ports
+  # STRICT. It needs device-controller ztna.media.metricsPrincipals (V3-2, live): without it the
+  # relays' and dialers' AuthorizationPolicies admit no scraper. Scrape only: nothing here changes
+  # what the pods serve.
+  metrics:
+    enabled: true
 
 # Who writes the access policy (admission policy, RBAC). device-controller's service account
 # is charts/device-controller serviceAccount.name in the namespace of that Application.
@@ -169,6 +203,10 @@ admission:
   workloadCreators:
     - system:serviceaccount:teknoir-system:argocd-application-controller
     - system:serviceaccount:stunner-system:stunner-gateway-operator-controller-manager
+  # ztna-delegate-accounts (templates/admission.yaml): only device-controller and kube-system create
+  # or change the device-bound service accounts (wgt-*, wgm-*) in teknoir-ztna and teknoir-media.
+  delegateAccounts:
+    enabled: true
 
 # Istio principals that may call the hub HTTP port from outside the namespace. Both ingress
 # gateways: users (wg.<domain>, 443) and devices (wg-device.<domain>, 8084). They reach port 8080

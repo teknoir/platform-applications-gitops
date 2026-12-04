@@ -1,0 +1,49 @@
+{{- /*
+The Dataplane of the browser TURN server (values browser.metrics, plans/live-video V3-1). A cluster-scoped
+Dataplane is the only place the operator reads a stunnerd image, args and probes from, so metrics are switched on
+per Dataplane: the browser GatewayConfig names this one and the device Dataplane default (the subchart's
+stunner-default-dataplane.yaml) stays exactly as rendered today, enableMetricsEndpoint false.
+
+Its spec is a copy of stunner.stunnerGatewayOperator.dataplane.spec, so the image pin, args, resources, grace period
+and securityContext exist once. Two differences from the subchart's default Dataplane, which renders that spec into
+the CRD: the values hold the image as {name, tag, pullPolicy}, while the Dataplane CRD takes one "name:tag" string
+and a separate imagePullPolicy, and the subchart appends --log-format=<logging.dataplane.format> to the args (the
+k3d tests parse stunnerd's JSON status lines). enableMetricsEndpoint is true here only.
+
+Wave "0": the browser GatewayConfig (wave "1") refers to this Dataplane, so it must exist before the operator renders
+the browser Deployment. SkipDryRunOnMissingResource lets the first sync dry-run past a CRD that does not exist yet.
+*/ -}}
+{{- $b := .Values.browser | default dict -}}
+{{- $m := $b.metrics | default dict -}}
+{{- if and $b.enabled $m.enabled (eq .Values.stunner.stunnerGatewayOperator.dataplane.mode "managed") }}
+{{- $dp := .Values.stunner.stunnerGatewayOperator.dataplane.spec }}
+{{- $logFormat := (default "text" .Values.stunner.logging.dataplane.format | lower) }}
+{{- if and (ne $logFormat "text") (ne $logFormat "json") }}
+{{- fail (printf "invalid logging.dataplane.format %q: must be text or json" .Values.stunner.logging.dataplane.format) }}
+{{- end }}
+{{- $spec := deepCopy $dp }}
+{{- $img := $spec.image | default dict }}
+{{- if $img.name }}
+{{- $_ := set $spec "image" (printf "%s:%s" $img.name $img.tag) }}
+{{- $_ := set $spec "imagePullPolicy" $img.pullPolicy }}
+{{- end }}
+{{- $_ := set $spec "args" (append (default (list) $spec.args) (printf "--log-format=%s" $logFormat)) }}
+{{- $_ := set $spec "enableMetricsEndpoint" true }}
+{{- /* Drop the values' empty defaults the subchart's own default Dataplane leaves out: the operator copies a
+present-but-empty affinity into the pod, which would restart the browser stunnerd for nothing. */}}
+{{- range $k := list "affinity" "securityContext" "tolerations" "topologySpreadConstraints" "env" "labels" "annotations" "imagePullSecrets" }}
+{{- if empty (get $spec $k) }}{{- $_ := unset $spec $k }}{{- end }}
+{{- end }}
+---
+apiVersion: stunner.l7mp.io/v1
+kind: Dataplane
+metadata:
+  name: {{ required "browser.metrics.dataplane is required" $m.dataplane }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    # PruneLast: on a revert or with browser.metrics off, the GatewayConfig moves back to "default" before this
+    # Dataplane goes; otherwise the operator would delete the browser stunnerd in between.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,PruneLast=true
+spec:
+  {{- toYaml $spec | nindent 2 }}
+{{- end }}

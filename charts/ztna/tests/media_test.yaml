@@ -10,11 +10,18 @@ set:
 tests:
   # --- media (plans/nvr-webrtc-cloud-design.md): the relay namespace, its static mediamtx config, the
   # headless Service the browser TURN gateway routes to, and the separate NetworkPolicy switch.
-  - it: renders no media objects while media.enabled is false
+  - it: renders only the kept namespace while media.enabled is false (so the controller can clean up)
     template: templates/media.yaml
+    set:
+      media.enabled: false
     asserts:
       - hasDocuments:
-          count: 0
+          count: 1
+      - isKind:
+          of: Namespace
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: Prune=false,Delete=false
 
   - it: labels the media namespace for the mesh and keeps it on removal
     template: templates/media.yaml
@@ -150,9 +157,24 @@ tests:
     template: templates/media.yaml
     set:
       media.enabled: true
+      media.networkPolicy.enabled: false
     asserts:
       - hasDocuments:
           count: 3
+
+  - it: renders the relay NetworkPolicy by default (design step 5)
+    template: templates/media.yaml
+    set:
+      media.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: metadata.name
+          value: media-relay
+        documentSelector:
+          path: kind
+          value: NetworkPolicy
 
   - it: renders the relay NetworkPolicy only with media.networkPolicy.enabled
     template: templates/media.yaml
@@ -177,66 +199,92 @@ tests:
       - equal:
           path: spec.policyTypes
           value: [Ingress, Egress]
-      - contains:
+      # Exact rules: a peer split into two list items would OR the selectors (every pod of the
+      # namespace), so the whole lists are compared, not single entries.
+      - equal:
           path: spec.ingress
-          content:
-            from:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: teknoir-system
-            ports:
-              - {protocol: TCP, port: 8889}
-      - contains:
-          path: spec.ingress
-          content:
-            from:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: teknoir-system
-            ports:
-              - {protocol: TCP, port: 9998}
-      - contains:
-          path: spec.ingress
-          content:
-            from:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: stunner-system
-            ports:
-              - {protocol: UDP, port: 8189}
-      - contains:
-          path: spec.ingress
-          content:
-            ports:
-              - {protocol: TCP, port: 15020}
-              - {protocol: TCP, port: 15021}
-      - contains:
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: teknoir-system
+                  podSelector:
+                    matchLabels:
+                      app: backstage-api
+              ports:
+                - {protocol: TCP, port: 8889}
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: teknoir-system
+              ports:
+                - {protocol: TCP, port: 9998}
+                - {protocol: TCP, port: 15020}
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: stunner-system
+                  podSelector:
+                    matchLabels:
+                      stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
+              ports:
+                - {protocol: UDP, port: 8189}
+      - equal:
           path: spec.egress
-          content:
-            to:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: istio-system
-            ports:
-              - {protocol: TCP, port: 15012}
-      - contains:
-          path: spec.egress
-          content:
-            to:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: teknoir-ztna
-                podSelector:
-                  matchLabels:
-                    ztna.teknoir.org/component: media-dialer
-            ports:
-              - {protocol: TCP, port: 8554}
-      - contains:
-          path: spec.egress
-          content:
-            to:
-              - namespaceSelector:
-                  matchLabels:
-                    kubernetes.io/metadata.name: stunner-system
-            ports:
-              - {protocol: UDP}
+          value:
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: kube-system
+              ports:
+                - {protocol: UDP, port: 53}
+                - {protocol: TCP, port: 53}
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: istio-system
+              ports:
+                - {protocol: TCP, port: 15012}
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: teknoir-ztna
+                  podSelector:
+                    matchLabels:
+                      ztna.teknoir.org/component: media-dialer
+              ports:
+                - {protocol: TCP, port: 8554}
+            - to:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: stunner-system
+                  podSelector:
+                    matchLabels:
+                      stunner.l7mp.io/related-gateway-name: teknoir-turn-browser
+              ports:
+                - {protocol: UDP}
+
+  - it: takes the metrics namespace and the WHEP and TURN pod labels from values
+    template: templates/media.yaml
+    set:
+      media.enabled: true
+      media.networkPolicy.enabled: true
+      media.networkPolicy.metricsNamespace: monitoring
+      media.networkPolicy.whepPodLabels: {app: bs}
+      media.networkPolicy.turnPodLabels: {stunner.l7mp.io/related-gateway-name: browser2}
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    asserts:
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value: {app: bs}
+      - equal:
+          path: spec.ingress[1].from[0].namespaceSelector.matchLabels
+          value: {kubernetes.io/metadata.name: monitoring}
+      - equal:
+          path: spec.ingress[2].from[0].podSelector.matchLabels
+          value: {stunner.l7mp.io/related-gateway-name: browser2}
+      - equal:
+          path: spec.egress[3].to[0].podSelector.matchLabels
+          value: {stunner.l7mp.io/related-gateway-name: browser2}

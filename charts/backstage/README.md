@@ -20,11 +20,35 @@ returns it with the device credentials, so `tnctl bootstrap` writes the device's
 flags. Get on that Secret by name only, in the namespace it lives in (which need not be the release
 namespace), never list or watch.
 
+Live video on the fleet pages (`fleet.live`, plans/nvr-webrtc-cloud-design.md) is off by default: with
+`fleet.live.enabled` the frontend turns tiles live and the backend hands the browser a WHEP URL
+(`fleet.live.relayUrlTemplate`, empty = the in-cluster `<name>.teknoir-media` relay), and it needs
+`ztna.enabled` because the hub mints the browser's TURN credentials.
+
 profile-controller binds the teamspace ClusterRole with a RoleBinding `teknoir-portal` in every teamspace it owns
 (`config.portal` in charts/profile-controller: `serviceAccounts`, `clusterRole`). With `config.portal` empty nothing is
 bound and the service account has no rights in teamspaces. A new Backstage call to a new resource needs a rule here
 first; `tests/rbac_test.yaml` fails on wildcards, impersonation, pods, Secrets without names, roles and service accounts,
 and `tests/k3d-rbac-test.sh` checks the whole matrix on a throwaway cluster.
+
+## TeknoirBot council flags (off)
+
+The council values are rendered into app-config only when `teknoirBots.enabled`, `teknoirBots.agent.enabled` and
+`teknoirBots.council.enabled` are all true:
+
+| Value | app-config | Default | Rule |
+|---|---|---|---|
+| `teknoirBots.council.retentionDays` | `teknoir.teknoirBots.council.retentionDays` | `30` | a whole number 1..365; the backend falls back to 30 for anything else |
+| `teknoirBots.council.routines.enabled` | `teknoir.teknoirBots.council.routines.enabled` | `false` | only the boolean `true`; a non-bool renders `false` |
+| `teknoirBots.council.routines.poolPercent` | `teknoir.teknoirBots.council.routines.poolPercent` | `25` | a whole number 1..50; anything else fails the render |
+| `teknoirBots.council.routines.problemTriggers.enabled` | `teknoir.teknoirBots.council.routines.problemTriggers.enabled` | `false` | only the boolean `true`; a non-bool renders `false` (Stage 4a; needs routines) |
+| `teknoirBots.council.deviceAccess.enabled` | `teknoir.teknoirBots.council.deviceAccess.enabled` | `false` | only the boolean `true`; a non-bool renders `false` (Stage 3b) |
+
+Device access lets a TeknoirBot at Act as me run device commands (`tnctl exec`, logs, Ansible, tunnels) with its
+creator's rights; both it and routines stay off until a release turns them on
+(`plans/teknoirbot/council-v2-stage3-act/stage3b-contracts.md`). Problem triggers let a routine start when a
+fleet problem opens on a robot the bot can see; they need routines and stay off until a release turns them on
+(Stage 4a, `plans/teknoirbot/routine-alert-triggers`).
 
 ## Remaining risks (accepted)
 

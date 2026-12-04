@@ -25,6 +25,13 @@ meshScrape:
     # The workload certificate carries a SPIFFE ID, not the pod IP the target is addressed by.
     insecureSkipVerify: true
 
+# Scrape of the browser TURN server's stunnerd (charts/stunner browser.metrics, plans/live-video V3-1):
+# templates/stunner-podmonitor.yaml selects the browser dataplane pods only (stunner-system, job stunner-browser) on
+# their metrics port, plain http (stunner-system has no sidecars), keeping the stunner_* families. The device TURN
+# dataplane teknoir-turn has no metrics endpoint and is not selected. Off: no PodMonitor.
+stunnerScrape:
+  enabled: true
+
 # Platform monitoring UIs (Grafana, Prometheus, Alertmanager of teknoir-system, routed through the ingress
 # gateway at /teknoir-system/...) for platform administrators only (plans/platform-monitoring-access.md).
 # With this block (templates/platform-admin-only.yaml) each of the three workloads gets
@@ -41,6 +48,16 @@ platformAdminOnly:
   adminGroup: admin
   # Principal of the user ingress gateway (never the -public gateway, which has no login).
   gatewayPrincipal: cluster.local/ns/istio-system/sa/istio-ingressgateway
+
+# Grafana dashboards of this chart, one ConfigMap each (templates/live-video-dashboard.yaml). Grafana loads them
+# from their label (promop_grafana_dashboard) into folder grafana_folder and stays behind the DENY policy
+# grafana-platform-admin-only (platformAdminOnly above), so a dashboard is for platform administrators only.
+dashboards:
+  # "Live video": browser live video reports (backstage-api's teknoir_live_* series, best effort), the ZTNA
+  # hub's media sessions and denials and the media relays' CPU and egress per teamspace/device. The relay panels
+  # join kube_pod_labels' ztna.teknoir.org labels (metricLabelsAllowlist of kube-state-metrics, separate change).
+  liveVideo:
+    enabled: true
 
 kube-prometheus-stack:
   namespaceOverride: "teknoir-system"
@@ -497,6 +514,12 @@ kube-prometheus-stack:
   alertmanager:
     alertmanagerSpec:
       routePrefix: /teknoir-system/alertmanager
+      # Like Prometheus' monitor selectors (prometheusSpec): AlertmanagerConfigs only from platform namespaces.
+      alertmanagerConfigNamespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: In
+            values: [teknoir-system, teknoir-ztna]
       # Prometheus' alert delivery goes to the pod IPs of Alertmanager too (STRICT mTLS), see meshScrape.
       scheme: https
       tlsConfig: *meshTls
@@ -576,6 +599,11 @@ kube-prometheus-stack:
 
   ## kube-state-metrics (a mesh workload, STRICT mTLS), see meshScrape
   kube-state-metrics:
+    # kube_pod_labels carries the ZTNA labels of a pod, so the live video dashboard can show the media relays'
+    # CPU and egress (cAdvisor, per opaque wgm-<h> pod) per teamspace and device without scraping the relays.
+    # Only these three keys: every other pod label stays out of the series.
+    metricLabelsAllowlist:
+      - pods=[ztna.teknoir.org/teamspace,ztna.teknoir.org/device,ztna.teknoir.org/component]
     prometheus:
       monitor:
         http:
@@ -612,6 +640,22 @@ kube-prometheus-stack:
         - name: istio-certs
           mountPath: /etc/prom-certs
           readOnly: true
+
+      ## Only platform namespaces may feed this Prometheus monitors, probes, scrape configs and rules. A
+      ## teamspace that could create a ServiceMonitor or PodMonitor here could write series with any labels,
+      ## which would break the pins the live video summary relies on (job/namespace/exported_namespace in
+      ## backstage liveSummary.ts). Targets may still live anywhere: these select where the monitor objects
+      ## are, not what they scrape. New monitors and rules go into teknoir-system or teknoir-ztna. No
+      ## enforcedNamespaceLabel: it would rewrite the namespace label of every existing cross-namespace scrape.
+      serviceMonitorNamespaceSelector: &platformMonitorNamespaces
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: In
+            values: [teknoir-system, teknoir-ztna]
+      podMonitorNamespaceSelector: *platformMonitorNamespaces
+      probeNamespaceSelector: *platformMonitorNamespaces
+      scrapeConfigNamespaceSelector: *platformMonitorNamespaces
+      ruleNamespaceSelector: *platformMonitorNamespaces
 
       ## Interval between consecutive scrapes.
       ## Defaults to 30s.

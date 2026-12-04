@@ -20,7 +20,7 @@ gateway:
 # charts/ztna (namespace teknoir-media). Off: no browser objects, and teknoir-turn/wg-hub stay
 # byte-identical. The Secret is NOT in Git: rotating stunner-auth-secret must not touch it.
 browser:
-  enabled: false
+  enabled: true
   gatewayClass: stunner-browser-gatewayclass
   gatewayConfig: stunner-browser-gatewayconfig
   name: teknoir-turn-browser
@@ -36,6 +36,44 @@ browser:
     name: wg-media-relays
     namespace: teknoir-media
     port: 8189
+  # Prometheus metrics of the browser TURN server only (plans/live-video, V3-1). stunnerd serves them on
+  # :8080/metrics, the dataplane container port the operator always names "metrics-port"; the endpoint is
+  # enabled per Dataplane. So the browser GatewayConfig points at its own Dataplane (teknoir-browser), a copy
+  # of stunner.stunnerGatewayOperator.dataplane.spec with enableMetricsEndpoint true, and the device Dataplane
+  # default stays exactly as it is: the device TURN gateway teknoir-turn carries every tunnel from the field
+  # and must never be re-rendered, restarted or opened up for a scrape. templates/browser-metrics-networkpolicy.yaml
+  # admits :8080 from teknoir-system (Prometheus) only. Off: no Dataplane, no NetworkPolicy, the GatewayConfig
+  # stays on default.
+  metrics:
+    enabled: true
+    dataplane: teknoir-browser
+  # TURN over TLS on 443 for browsers that cannot use UDP (plans/nvr-webrtc-cloud-design.md, "TURN over
+  # TLS"; templates/browser-tls.yaml). The Istio ingress terminates TLS for <hostPrefix>.<domain> with the
+  # wildcard certificate it already serves and forwards plain TCP to a TURN-TCP listener of the Gateway
+  # above, so there is no new router forward, DNS record or certificate, and no TLS key in STUNner. Same
+  # realm, Secret, dataplane pod and UDPRoute as the UDP listener (the relays see the same peer). The
+  # browser gets the URL only once charts/ztna turn.browser lists turns:turn-tls.<domain>:443 (a follow-up PR).
+  # Off: nothing of it renders.
+  tls:
+    enabled: true
+    # The TURN-TCP listener (also published on the LoadBalancer IP, not router-forwarded). Not 3479:
+    # Istio looks a Service port up by number, and the UDP port must not shadow it.
+    port: 3480
+    # The ingress host: <hostPrefix>.<domain> (one label under the wildcard certificate). Not turn.<domain>:
+    # the in-cluster CoreDNS rewrites that name to the device gateway (charts/virtual-devices).
+    hostPrefix: turn-tls
+    # The Istio Gateway (namespace istio-system, where the certificate Secret lives) on the ingress that
+    # owns 443 (Service istio-ingressgateway, router forward 443).
+    istio:
+      namespace: istio-system
+      gateway: turn-tls
+      selector:
+        istio: ingressgateway
+      # <domain with dashes>-wildcard-tls (cert-manager Certificate teknoir-wildcard, charts/istio).
+      credentialName: ""
+
+# Platform domain (as charts/ztna and charts/istio): browser.tls serves turn-tls.<domain>.
+domain: teknoir.cloud
 
 hub:
   # The UDPRoute backends: headless Services of charts/ztna. wg-hub-pods lists every hub pod, ready
@@ -45,6 +83,17 @@ hub:
   services:
     - wg-hub-pods
   wgPort: 51820
+
+# NetworkPolicy on the STUNner operator (templates/cds-networkpolicy.yaml). Its config discovery service
+# (CDS, TCP 13478) has no authentication and serves every dataplane's full config, including both TURN
+# shared secrets (stunner-auth-secret, stunner-browser-auth-secret). Only the stunnerd dataplanes of this
+# namespace (and the REST auth service, when stunner.stunnerAuthService is on) may reach it; the health
+# port 8081 stays open for the kubelet. The dataplanes themselves get no policy: they are the public TURN
+# servers. A running stunnerd keeps its last config while CDS is unreachable; a new dataplane pod starts
+# only once it reaches CDS, so a wrong selector here stalls the next dataplane roll (device TURN), never
+# MQTT. Rollback: false, or a revert PR.
+cdsNetworkPolicy:
+  enabled: true
 
 # Values of the STUNner chart 1.2.1 (dependency alias "stunner").
 stunner:

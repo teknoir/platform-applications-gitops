@@ -33,6 +33,9 @@ serviceAccount:
 podAnnotations:
   kubectl.kubernetes.io/default-container: manager
   prometheus.io/scrape: "true"
+  # Istio metrics merging fetches http://localhost:8080/metrics and serves it on :15020 (see deployment.yaml).
+  prometheus.io/port: "8080"
+  prometheus.io/path: /metrics
 
 podSecurityContext:
   runAsNonRoot: true
@@ -228,21 +231,25 @@ ztna:
   # Cloud WebRTC camera path (plans/nvr-webrtc-cloud-design.md): for a device whose policy has the
   # implicit nvr-live service, create the media dialer and the mediamtx relay (one per device, in
   # relayNamespace and teknoir-ztna), reached by browsers through the hub and the browser TURN
-  # gateway. Off: no media block in the ZTNA JSON and no Role in relayNamespace; the ZTNA render is
-  # unchanged. Needs charts/ztna media.enabled (the namespace, the relay ConfigMap and the headless
-  # Service) and charts/stunner browser.enabled.
+  # gateway. Off: no media block in the ZTNA JSON; the controller deletes every device's media
+  # objects. Its Role in teknoir-media is rendered whenever ztna.enabled, media or not, so that cleanup
+  # works. Needs charts/ztna media.enabled (the relay ConfigMap and the headless Service; the
+  # namespace is always there) and charts/stunner browser.enabled.
   media:
-    enabled: false
+    enabled: true
     # The mediamtx image (third-party, '<tag>@sha256:<digest>' through the registry mirror, the same
     # digest as the nvr chart; scripts/images.yaml mediamtx). The dialer runs gatewayImage. Required
     # while enabled: an empty one fails the render, so media never turns on half-configured.
-    relayImage: ""
+    relayImage: "bluenviron/mediamtx:1.21.4@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc"  # bluenviron/mediamtx, the media relay
+    # Only teknoir-media is supported (the controller and this chart refuse anything else).
     relayNamespace: teknoir-media
     # Istio principals allowed on the relay's WHEP port 8889 (the Backstage backend) and on its
     # metrics port 9998 ([] leaves the metrics rule off).
     viewerPrincipals:
       - cluster.local/ns/teknoir-system/sa/backstage-api
-    metricsPrincipals: []
+    # Prometheus (kube-prometheus-stack in teknoir-system) scrapes the relays and dialers (plans/live-video V3-2).
+    metricsPrincipals:
+      - cluster.local/ns/teknoir-system/sa/monitoring-prometheus
 
 # Hardware fleet pointers (fleet/README.md, CI v4 P8.5): class -> {revision}. Filled by the fleet/<class>.yaml
 # values files the device-controller Application passes; empty in a bare render.
@@ -335,6 +342,11 @@ platformDeviceApplicationSets:
             - vision-station
             - vision-station-jetson
             - mobile-robot
+        # A robot with real NVR cameras (teknoir.org/cameras: nvr) shows those on its page, not the mocks.
+        - key: teknoir.org/cameras
+          operator: NotIn
+          values:
+            - nvr
     applications:
       - node_role: vision
         path: apps/mock-camera
@@ -437,12 +449,13 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: jetson-orin
+      teknoir.org/cameras: nvr
       site: karlstad
     spec:
       applications:
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
+          revision: e24888b618dffb6754fc652b862e691dbaf302b5
       device: orin-agx-32gb-se
       nodes:
         - nodeName: teknoir-master
@@ -460,7 +473,7 @@ platformRobots:
       applications:
         - path: robots/sensor-unit-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
+          revision: 5be082f788a6ce792f54b2f9dc3a0c56f1f5b65f
       device: rpi4-white-se
       nodes:
         - nodeName: teknoir-master
@@ -470,12 +483,13 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: nvidia-rtx
+      teknoir.org/cameras: nvr
       site: karlstad
     spec:
       applications:
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
+          revision: e24888b618dffb6754fc652b862e691dbaf302b5
       device: rtx2000-ada-128gb-se
       nodes:
         - nodeName: teknoir-master
@@ -485,13 +499,14 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: jetson-orin
+      teknoir.org/cameras: nvr
       gpu: jetson
       site: karlstad
     spec:
       applications:
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 3f097a094244c70f48b207fc907cc7fdc2462464
+          revision: e24888b618dffb6754fc652b862e691dbaf302b5
       device: orin-agx-64gb-se
       nodes:
         - nodeName: vision-station-02-vision

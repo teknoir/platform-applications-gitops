@@ -14,8 +14,8 @@ does not keep a compromised UI out of the access policy.
                       - ConfigMaps labelled ztna.teknoir.org/revoked (or named ztna-revoked-*), the
                         revocation tombstones that keep a recreated Device off: only device-controller;
                       - the hub may write no other ConfigMap, the flags watcher only flags and org ones.
-  ztna-workloads:     pods and workload kinds (deployments, replicasets, statefulsets, daemonsets,
-                      jobs, cronjobs) in teknoir-ztna and stunner-system are created and updated
+  ztna-workloads:     pods and workload kinds (replicationcontrollers, deployments, replicasets, statefulsets, daemonsets,
+                      jobs, cronjobs) in teknoir-ztna, stunner-system and teknoir-media are created and updated
                       only by ArgoCD's application controller, device-controller, the stunner
                       operator and kube-system / controller-manager identities (the replicaset and
                       job controllers create the pods). Closes the routes by which a compromised
@@ -32,11 +32,23 @@ does not keep a compromised UI out of the access policy.
                       only by the wg-hub service account (plus namespace teardown); the hub writes
                       no other Lease. Without it a compromised UI (teknoir-admin) could steal the
                       leadership and with it the sessions.
-  ztna-no-token-mint: serviceaccounts/token (TokenRequest) for wg-hub, wg-flags and the terminal
-                      accounts (wgt-*) only by the kubelet (system:node:*) and kube-system.
+  ztna-no-token-mint: serviceaccounts/token (TokenRequest) for wg-hub, wg-flags, the terminal
+                      accounts (wgt-*) and the live-video accounts (wgm-*) in teknoir-ztna and
+                      teknoir-media only by the kubelet (system:node:*) and kube-system; a legacy
+                      token Secret for them (type kubernetes.io/service-account-token) only by
+                      kube-system.
   ztna-no-exec:       nobody may exec into, attach to, port-forward to or add ephemeral
-                      containers to pods in teknoir-ztna and stunner-system (the hub holds the
-                      session keys in memory, stunnerd the TURN secret).
+                      containers to pods in teknoir-ztna, stunner-system and teknoir-media (the hub
+                      holds the session keys in memory, stunnerd the TURN secret; a media relay
+                      parses device RTSP and browser WebRTC).
+  ztna-delegate-accounts: the device-bound service accounts device-controller makes in
+                      teknoir-ztna and teknoir-media (named wgt-* or wgm-*, labelled
+                      app.kubernetes.io/managed-by=device-controller, or annotated
+                      ztna.teknoir.org/namespace|device) are created and changed only by
+                      device-controller and kube-system. Their annotations are the hub's only
+                      binding of a delegated or media session to a device. Like every policy here
+                      it checks the username, so a cluster admin who impersonates device-controller
+                      or a kube-system account passes (break-glass below).
 
   ztna-backstage-identities: the Backstage service account may not create or change a User whose spec.email is
                       not a plain e-mail address (lower-cased: [a-z0-9._%+-]+@[a-z0-9.-]+, so no ':', space, quote,
@@ -90,6 +102,8 @@ Application has selfHeal and would restore the binding within seconds: `argocd a
 re-enables auto-sync. See README, "Break-glass".
 */ -}}
 {{- $label := "ztna.teknoir.org" }}
+{{- /* The relay namespace (templates/media.yaml), rendered whether media is on or off. */}}
+{{- $mediaNs := "teknoir-media" }}
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -232,6 +246,7 @@ spec:
           values:
             - {{ .Release.Namespace }}
             - {{ .Values.turn.secretNamespace }}
+            - {{ $mediaNs }}
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -246,7 +261,7 @@ spec:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
+        resources: ["pods", "replicationcontrollers"]
       - apiGroups: ["apps"]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
@@ -258,8 +273,11 @@ spec:
   variables:
     - name: user
       expression: request.userInfo.username
+    # teknoir-media holds only device-controller's relays: ArgoCD (whose projects may deploy
+    # third-party repos anywhere) and the stunner operator have nothing to create there.
     - name: allowedUsers
       expression: >-
+        request.namespace == '{{ $mediaNs }}' ? ['{{ include "ztna.controllerUser" . }}'] :
         ['{{ include "ztna.controllerUser" . }}'
         {{- range .Values.admission.workloadCreators }}, {{ . | squote }}{{ end }}]
     {{- if .Values.hub.leaderElection.enabled }}
@@ -304,7 +322,7 @@ spec:
         {{- if .Values.hub.leaderElection.enabled }} ||
         variables.hubRoleUpdate
         {{- end }}
-      message: "pods and workloads here are created and changed only by ArgoCD, device-controller, the stunner operator and the kube-system controllers (the wg-hub may only set its role label and deletion cost)"
+      message: "pods and workloads here are created and changed only by ArgoCD, device-controller, the stunner operator and the kube-system controllers (in teknoir-media: device-controller and kube-system only; the wg-hub may only set its role label and deletion cost)"
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -324,6 +342,7 @@ spec:
           values:
             - {{ .Release.Namespace }}
             - {{ .Values.turn.secretNamespace }}
+            - {{ $mediaNs }}
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -389,13 +408,29 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE"]
         resources: ["serviceaccounts/token"]
+      # A legacy token Secret (type kubernetes.io/service-account-token) gets a token that never
+      # expires from kube-controller-manager: the same mint by another route.
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["secrets"]
+  variables:
+    - name: account
+      expression: >-
+        request.resource.resource == 'secrets' ?
+          ((object.?type.orValue('') == 'kubernetes.io/service-account-token') ?
+            object.metadata.?annotations[?'kubernetes.io/service-account.name'].orValue('') : '') :
+          request.name
+    - name: guarded
+      expression: >-
+        variables.account in ['wg-hub', 'wg-flags'] || variables.account.startsWith('wgt-') || variables.account.startsWith('wgm-')
   validations:
     - expression: >-
-        !(request.name in ['wg-hub', 'wg-flags'] || request.name.startsWith('wgt-')) ||
-        request.userInfo.username.startsWith('system:node:') ||
+        !variables.guarded ||
+        (request.resource.resource != 'secrets' && request.userInfo.username.startsWith('system:node:')) ||
         request.userInfo.username.startsWith('system:serviceaccount:kube-system:') ||
         request.userInfo.username.startsWith('system:kube-controller-manager')
-      message: "tokens for the ZTNA service accounts (wg-hub, wg-flags, wgt-*) are minted by the kubelet only"
+      message: "tokens for the ZTNA service accounts (wg-hub, wg-flags, wgt-*, wgm-*) are minted by the kubelet only (no token Secrets)"
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -409,9 +444,81 @@ spec:
   validationActions: ["Deny", "Audit"]
   matchResources:
     namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: {{ .Release.Namespace }}
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            - {{ .Release.Namespace }}
+            - {{ $mediaNs }}
 ---
+{{- if .Values.admission.delegateAccounts.enabled }}
+{{- /*
+ztna-delegate-accounts: the hub trusts a service account token by its account alone. A wgt-<h>
+(web terminal, audience teknoir-ztna) or wgm-<h> (live-video dialer, audience teknoir-ztna-media)
+account's annotations ztna.teknoir.org/namespace and ztna.teknoir.org/device bind every session it
+opens to one device, so whoever can create such an account, or re-annotate one, can open sessions to
+any device. RBAC gives that right to device-controller (its Roles in teknoir-ztna and teknoir-media)
+and to cluster admins; this policy narrows it to device-controller and kube-system. An account
+matches by its name (wgt-*, wgm-*), the label app.kubernetes.io/managed-by=device-controller or one
+of the two binding annotations, on the new or the old object, so neither relabelling nor
+re-annotating an existing account escapes it. DELETE is not matched: deleting an account only ends
+its sessions (the hub fails closed), and device-controller makes it again.
+*/}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ztna-delegate-accounts
+  labels:
+    {{- include "ztna.hubLabels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["serviceaccounts"]
+  variables:
+    - name: newM
+      expression: "object != null ? object.metadata : {}"
+    - name: oldM
+      expression: "oldObject != null ? oldObject.metadata : {}"
+    - name: isDelegate
+      expression: >-
+        [variables.newM, variables.oldM].exists(m,
+          m.?name.orValue('').startsWith('wgt-') || m.?name.orValue('').startsWith('wgm-') ||
+          m.?generateName.orValue('').startsWith('wgt-') || m.?generateName.orValue('').startsWith('wgm-') ||
+          m.?labels[?'app.kubernetes.io/managed-by'].orValue('') == 'device-controller' ||
+          m.?annotations[?'{{ $label }}/namespace'].hasValue() ||
+          m.?annotations[?'{{ $label }}/device'].hasValue())
+  validations:
+    - expression: >-
+        !variables.isDelegate ||
+        request.userInfo.username == '{{ include "ztna.controllerUser" . }}' ||
+        request.userInfo.username.startsWith('system:serviceaccount:kube-system:') ||
+        request.userInfo.username.startsWith('system:kube-controller-manager')
+      message: "the device-bound ZTNA service accounts (wgt-*, wgm-*) are created and changed by device-controller only"
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ztna-delegate-accounts-binding
+  labels:
+    {{- include "ztna.hubLabels" . | nindent 4 }}
+spec:
+  policyName: ztna-delegate-accounts
+  validationActions: ["Deny", "Audit"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            - {{ .Release.Namespace }}
+            - {{ $mediaNs }}
+---
+{{- end }}
 {{- /*
 ztna-device-annotations: every ztna.teknoir.org/* annotation on a Device (wireguard enable, approved
 identity, trusted host key, compromised/health flags, reenroll) is a security decision. Notebook

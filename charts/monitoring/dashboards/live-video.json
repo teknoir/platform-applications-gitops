@@ -1,0 +1,1903 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Live video: browser reports (best effort), the ZTNA hub's media sessions and the media relays' CPU and egress per teamspace/device. Platform administrators only.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "panels": [],
+      "title": "Browser reports (best effort)",
+      "type": "row"
+    },
+    {
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 1
+      },
+      "id": 2,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "Reported by viewers' browsers through Backstage. Best effort: a viewer can only add to their own teamspace's figures.",
+        "mode": "markdown"
+      },
+      "pluginVersion": "11.1.0",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Per teamspace over the selected range. Counters are corrected for series that started inside the range (a plain increase() drops their first value; backstage-api restarts start new series).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "started %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TLS share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "first frame p50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "first frame p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "id": 3,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "started"
+          }
+        ]
+      },
+      "pluginVersion": "11.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "sum by(exported_namespace)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__range]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"} offset $__range))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"} offset $__range)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "sum by(exported_namespace)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__range]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"} offset $__range))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"} offset $__range)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "sum by(exported_namespace)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=\"dropped\"}[$__range]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=\"dropped\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=\"dropped\"} offset $__range))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=\"dropped\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=\"dropped\"} offset $__range)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=\"dropped\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "sum by(exported_namespace)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\",relay_protocol=\"tls\"}[$__range]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\",relay_protocol=\"tls\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\",relay_protocol=\"tls\"} offset $__range))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\",relay_protocol=\"tls\"}[$__range]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\",relay_protocol=\"tls\"} offset $__range)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\",relay_protocol=\"tls\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "histogram_quantile(0.5, sum by(exported_namespace,le)((increase(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range]) + (min_over_time(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range]) unless (teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"} offset $__range))) or (min_over_time(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range]) unless (teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"} offset $__range)) or increase(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range])))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "histogram_quantile(0.95, sum by(exported_namespace,le)((increase(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range]) + (min_over_time(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range]) unless (teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"} offset $__range))) or (min_over_time(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range]) unless (teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"} offset $__range)) or increase(teknoir_live_first_frame_seconds_bucket{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\"}[$__range])))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "",
+          "range": false,
+          "refId": "F"
+        }
+      ],
+      "title": "Per teamspace",
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "exported_namespace",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "attempts",
+            "binary": {
+              "left": "Value #A",
+              "operator": "+",
+              "right": "Value #B"
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "started %",
+            "binary": {
+              "left": "Value #A",
+              "operator": "/",
+              "right": "attempts"
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "TLS share",
+            "binary": {
+              "left": "Value #D",
+              "operator": "/",
+              "right": "Value #A"
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "Time 4": true,
+              "Time 5": true,
+              "Time 6": true,
+              "Value #D": true,
+              "attempts": true
+            },
+            "indexByName": {
+              "TLS share": 5,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 4,
+              "Value #E": 6,
+              "Value #F": 7,
+              "exported_namespace": 0,
+              "started %": 3
+            },
+            "renameByName": {
+              "Value #A": "started",
+              "Value #B": "failed",
+              "Value #C": "dropped",
+              "Value #E": "first frame p50",
+              "Value #F": "first frame p95",
+              "exported_namespace": "teamspace"
+            }
+          }
+        }
+      ],
+      "transparent": true,
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Per hour, per teamspace. The corrected increase over $__interval (the panel interval is 1h): a plain increase() drops the first value of a series that started inside the interval.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "id": 4,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(exported_namespace)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__interval]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__interval]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"} offset $__interval))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__interval]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"} offset $__interval)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"live\"}[$__interval]))",
+          "interval": "1h",
+          "legendFormat": "{{exported_namespace}} started",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(exported_namespace)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"} offset $__interval))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"} offset $__interval)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]))",
+          "interval": "1h",
+          "legendFormat": "{{exported_namespace}} failed",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Started and failed per hour",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Failed starts only (not-found, ice-failed, no-first-frame, error), per hour. The other fallback reasons are expected (no-webrtc, not-configured) or a session that reported live first (dropped).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 5,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(reason)((increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]) + (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"} offset $__interval))) or (min_over_time(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]) unless (teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"} offset $__interval)) or increase(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\",exported_namespace=~\"$teamspace\",outcome=\"fallback\",reason=~\"not-found|ice-failed|no-first-frame|error\"}[$__interval]))",
+          "interval": "1h",
+          "legendFormat": "{{reason}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Failures by reason",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "id": 6,
+      "panels": [],
+      "title": "ZTNA hub, media",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Client sessions of auth kind media (the per-device media dialers) on the ZTNA hub.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 22
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(wghub_client_sessions_active{job=\"wg-hub-metrics\",namespace=\"teknoir-ztna\",auth=\"media\"})",
+          "legendFormat": "media sessions",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Active media sessions",
+      "transparent": true,
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 22
+      },
+      "id": 8,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(reason)(increase(wghub_client_denials_total{job=\"wg-hub-metrics\",namespace=\"teknoir-ztna\",auth=\"media\"}[$__rate_interval]))",
+          "legendFormat": "{{reason}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Media denials by reason",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "All tunnels, not only media: wghub_spliced_bytes_total has no auth label, so this is context only.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 22
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(direction)(increase(wghub_spliced_bytes_total{job=\"wg-hub-metrics\",namespace=\"teknoir-ztna\"}[$__rate_interval]))",
+          "legendFormat": "{{direction}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Hub spliced bytes (all tunnels, not only media)",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "id": 10,
+      "panels": [],
+      "title": "Relays",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "media-relay and its istio-proxy sidecar, joined to kube_pod_labels' ztna.teknoir.org labels by namespace,pod (sum by(pod) alone drops namespace and the join returns nothing).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 28
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{job=\"kubelet\",namespace=\"teknoir-media\",container=~\"media-relay|istio-proxy\"}[5m])) * on(namespace,pod) group_left(label_ztna_teknoir_org_teamspace,label_ztna_teknoir_org_device) kube_pod_labels{job=\"kube-state-metrics\",namespace=\"teknoir-media\",label_ztna_teknoir_org_component=\"media-relay\"}",
+          "legendFormat": "{{label_ztna_teknoir_org_teamspace}} / {{label_ztna_teknoir_org_device}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "CPU per teamspace/device (cores)",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Pod egress (eth0) of the media relays, joined to kube_pod_labels' ztna.teknoir.org labels by namespace,pod.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "Mbits"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 28
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "8 * sum by(namespace,pod)(rate(container_network_transmit_bytes_total{job=\"kubelet\",namespace=\"teknoir-media\",interface=\"eth0\"}[5m])) / 1e6 * on(namespace,pod) group_left(label_ztna_teknoir_org_teamspace,label_ztna_teknoir_org_device) kube_pod_labels{job=\"kube-state-metrics\",namespace=\"teknoir-media\",label_ztna_teknoir_org_component=\"media-relay\"}",
+          "legendFormat": "{{label_ztna_teknoir_org_teamspace}} / {{label_ztna_teknoir_org_device}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Egress (Mbit/s)",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Readers (viewers) on each relay path, from mediamtx's own paths_readers, summed per teamspace. Relays start on demand, so a teamspace with nobody watching has no series.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 37
+      },
+      "id": 15,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (teamspace) (paths_readers{job=\"media-relay\",teamspace=~\"$teamspace\"})",
+          "legendFormat": "{{teamspace}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Viewers per teamspace",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Video through the relays: in is what the cameras send to the path, out is what the relay sends to the viewers, summed per teamspace.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "Mbits"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 37
+      },
+      "id": 16,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "8 * sum by (teamspace) (rate(paths_inbound_bytes{job=\"media-relay\",teamspace=~\"$teamspace\"}[2m])) / 1e6",
+          "legendFormat": "{{teamspace}} in",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "8 * sum by (teamspace) (rate(paths_outbound_bytes{job=\"media-relay\",teamspace=~\"$teamspace\"}[2m])) / 1e6",
+          "legendFormat": "{{teamspace}} out",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Relay video in / out (Mbit/s)",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "id": 17,
+      "panels": [],
+      "title": "Dialers",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Open RTSP connections through the per-device media dialers on the ZTNA hub, per teamspace/device. Only devices with a camera connected through a dialer appear.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      },
+      "id": 18,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (teamspace, device) (wg_media_dialer_conns{job=\"media-dialer\",teamspace=~\"$teamspace\"})",
+          "legendFormat": "{{teamspace}} / {{device}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Open camera connections",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Dialer session attempts per hour by result: ok (connected), error (the camera or the network failed) and cached_failure (a failure the dialer remembers instead of retrying it).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 47
+      },
+      "id": 19,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (result) (increase(wg_media_dialer_sessions_total{job=\"media-dialer\",teamspace=~\"$teamspace\"}[1h]))",
+          "legendFormat": "{{result}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Dialer sessions by result (per hour)",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "id": 20,
+      "panels": [],
+      "title": "Browser TURN (STUNner, shared)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Active TURN allocations on the shared browser STUNner. Platform-wide, not per teamspace: $teamspace does not apply.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 0,
+        "y": 57
+      },
+      "id": 21,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.1.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(stunner_allocations_active{job=\"stunner-browser\"})",
+          "legendFormat": "allocations",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Allocations",
+      "transparent": true,
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "TURN connections per listener (turn-udp, turn-tcp) on the shared browser STUNner. Platform-wide, not per teamspace: $teamspace does not apply.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 9,
+        "x": 6,
+        "y": 57
+      },
+      "id": 22,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (listener) (label_replace(stunner_listener_connections{job=\"stunner-browser\"}, \"listener\", \"$1\", \"name\", \".*/(.*)\"))",
+          "legendFormat": "{{listener}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Connections by listener",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "TURN bytes per listener and direction (rx from the browser, tx to it) on the shared browser STUNner. Platform-wide, not per teamspace: $teamspace does not apply.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "Mbits"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 9,
+        "x": 15,
+        "y": 57
+      },
+      "id": 23,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "8 * sum by (listener, direction) (label_replace(rate(stunner_listener_bytes_total{job=\"stunner-browser\"}[2m]), \"listener\", \"$1\", \"name\", \".*/(.*)\")) / 1e6",
+          "legendFormat": "{{listener}} {{direction}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Traffic by listener (Mbit/s)",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "id": 13,
+      "panels": [
+        {
+          "gridPos": {
+            "h": 2,
+            "w": 24,
+            "x": 0,
+            "y": 67
+          },
+          "id": 14,
+          "options": {
+            "code": {
+              "language": "plaintext",
+              "showLineNumbers": false,
+              "showMiniMap": false
+            },
+            "content": "Per camera path on the relays (job media-relay). Relays start on demand and stop 10 s after the last viewer, so a camera nobody watches has no row.",
+            "mode": "markdown"
+          },
+          "pluginVersion": "11.1.0",
+          "transparent": true,
+          "type": "text"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Per camera over the selected range: viewers (readers on the path), video out (Mbit/s) and frames the camera sent in error in the last hour.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "custom": {
+                "align": "auto",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "inspect": false
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "out Mbit/s"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "Mbits"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 69
+          },
+          "id": 24,
+          "options": {
+            "cellHeight": "sm",
+            "footer": {
+              "countRows": false,
+              "fields": "",
+              "reducer": [
+                "sum"
+              ],
+              "show": false
+            },
+            "showHeader": true,
+            "sortBy": [
+              {
+                "desc": true,
+                "displayName": "viewers"
+              }
+            ]
+          },
+          "pluginVersion": "11.1.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "exemplar": false,
+              "expr": "sum by (teamspace, device, camera) (label_replace(paths_readers{job=\"media-relay\",teamspace=~\"$teamspace\"}, \"camera\", \"$1\", \"name\", \"[^/]+/(.*)\"))",
+              "format": "table",
+              "instant": true,
+              "legendFormat": "",
+              "range": false,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "exemplar": false,
+              "expr": "8 * sum by (teamspace, device, camera) (label_replace(rate(paths_outbound_bytes{job=\"media-relay\",teamspace=~\"$teamspace\"}[2m]), \"camera\", \"$1\", \"name\", \"[^/]+/(.*)\")) / 1e6",
+              "format": "table",
+              "instant": true,
+              "legendFormat": "",
+              "range": false,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "exemplar": false,
+              "expr": "sum by (teamspace, device, camera) (label_replace(increase(paths_inbound_frames_in_error{job=\"media-relay\",teamspace=~\"$teamspace\"}[1h]), \"camera\", \"$1\", \"name\", \"[^/]+/(.*)\"))",
+              "format": "table",
+              "instant": true,
+              "legendFormat": "",
+              "range": false,
+              "refId": "C"
+            }
+          ],
+          "title": "Viewers and egress per camera",
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "Time 1": true,
+                  "Time 2": true
+                },
+                "indexByName": {
+                  "Value #A": 3,
+                  "Value #B": 4,
+                  "Value #C": 5,
+                  "camera": 2,
+                  "device": 1,
+                  "teamspace": 0
+                },
+                "renameByName": {
+                  "Value #A": "viewers",
+                  "Value #B": "out Mbit/s",
+                  "Value #C": "frames in error (1 h)"
+                }
+              }
+            }
+          ],
+          "transparent": true,
+          "type": "table"
+        }
+      ],
+      "title": "Per camera",
+      "type": "row"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "teknoir",
+    "live-video"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\"}, exported_namespace)",
+        "hide": 0,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "label": "Teamspace",
+        "name": "teamspace",
+        "options": [],
+        "query": {
+          "query": "label_values(teknoir_live_sessions_total{job=\"backstage-api\",namespace=\"teknoir-system\"}, exported_namespace)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Live video",
+  "uid": "teknoir-live-video",
+  "version": 1,
+  "weekStart": ""
+}

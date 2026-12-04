@@ -1,0 +1,89 @@
+suite: monitoring Live video dashboard (platform administrators only, behind grafana-platform-admin-only)
+release:
+  name: monitoring
+  namespace: teknoir-system
+templates:
+  - templates/live-video-dashboard.yaml
+tests:
+  - it: renders one live-video-dashboard ConfigMap with the dashboard label, the folder annotation and the namespace
+    template: templates/live-video-dashboard.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: live-video-dashboard
+      - equal:
+          path: metadata.namespace
+          value: teknoir-system
+      - equal:
+          path: metadata.labels.promop_grafana_dashboard
+          value: "true"
+      - equal:
+          path: metadata.annotations.grafana_folder
+          value: teknoir-custom
+
+  - it: loads dashboards/live-video.json under data key live-video.json with uid teknoir-live-video
+    template: templates/live-video-dashboard.yaml
+    asserts:
+      - exists:
+          path: data["live-video.json"]
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"uid": "teknoir-live-video"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Live video"'
+
+  - it: carries the relay, dialer and shared browser TURN panels
+    template: templates/live-video-dashboard.yaml
+    asserts:
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Viewers per teamspace"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Relay video in / out \(Mbit/s\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Dialers"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Open camera connections"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Dialer sessions by result \(per hour\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Browser TURN \(STUNner, shared\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Allocations"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Connections by listener"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Traffic by listener \(Mbit/s\)"'
+      - matchRegex:
+          path: data["live-video.json"]
+          pattern: '"title": "Viewers and egress per camera"'
+
+  - it: follows .Values.namespace when it is set
+    template: templates/live-video-dashboard.yaml
+    set:
+      namespace: teknoir-other
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: teknoir-other
+
+  - it: renders nothing when dashboards.liveVideo is disabled
+    template: templates/live-video-dashboard.yaml
+    set:
+      dashboards.liveVideo.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

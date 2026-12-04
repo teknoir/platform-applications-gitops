@@ -16,8 +16,36 @@ spec:
               {{- toYaml .Values.wssMqtt.allowedPrincipals | nindent 14 }}
       to:
         - operation:
-            ports: ["8080"]
+            ports: ["8080", "8081"]
   selector:
     matchLabels:
       app: observatory-wss-mqtt
 {{- end }}
+---
+# Port 8081 is wss-mqtt's CLEAR_CAMERA listener. Only the portal may use it: it checks the write claim, the
+# unit scope and the rate limit and writes the audit record. The teamspace's own ALLOW policies admit any pod in
+# the namespace and the owner through the gateway on every port, so this DENY (evaluated before any ALLOW)
+# shuts 8081 to every other caller; with no allowed principals it shuts 8081 entirely.
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: observatory-ws-internal
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: observatory-wss-mqtt
+    teknoir.org/plugin: observatory
+spec:
+  action: DENY
+  rules:
+    - to:
+        - operation:
+            ports: ["8081"]
+      {{- with .Values.wssMqtt.allowedPrincipals }}
+      from:
+        - source:
+            notPrincipals:
+              {{- toYaml . | nindent 14 }}
+      {{- end }}
+  selector:
+    matchLabels:
+      app: observatory-wss-mqtt

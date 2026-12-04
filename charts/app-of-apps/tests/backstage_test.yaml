@@ -11,6 +11,7 @@ tests:
           content: {name: fleet.prometheusUrlTemplate, value: "http://prometheus.{namespace}.svc.cluster.local/{namespace}/prometheus"}
       - notContains: {path: spec.source.helm.parameters, content: {name: fleet.access.enabled, value: "true"}}
       - contains: {path: spec.source.helm.parameters, content: {name: "config.redirectHosts[0]", value: next.teknoir.cloud}}
+      - notContains: {path: spec.source.helm.parameters, content: {name: fleet.live.enabled, value: "true"}}
 
   - it: turns Connect on with writes where ZTNA is on
     set: {project: teknoir-cloud, ztna.enabled: true}
@@ -18,6 +19,7 @@ tests:
       - contains: {path: spec.source.helm.parameters, content: {name: ztna.enabled, value: "true"}}
       - contains: {path: spec.source.helm.parameters, content: {name: fleet.access.enabled, value: "true"}}
       - contains: {path: spec.source.helm.parameters, content: {name: fleet.access.writes, value: "true"}}
+      - contains: {path: spec.source.helm.parameters, content: {name: fleet.live.enabled, value: "true"}}
 
   - it: renders no helm parameters outside staging (production and airgapped render as before)
     set: {project: teknoir-online, ztna.enabled: true}
@@ -41,3 +43,70 @@ tests:
     asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.agent.enabled, value: "true"}}
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.enabled, value: "true"}}
+
+  - it: passes routines and the teamspace token cap with the council on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true, teamspaceTokensPerDay: 20000000}, council: {enabled: true, routines: {enabled: true}}}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.agent.model.teamspaceTokensPerDay, value: "20000000"}}
+
+  - it: does not pass routines with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, routines: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+
+  - it: passes the problem triggers switch with the default (staging) values
+    set: {project: teknoir-cloud, ztna.enabled: true}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: passes no problem triggers parameter with problemTriggers.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {council: {routines: {problemTriggers: {enabled: false}}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: passes the problem triggers switch with routines on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, routines: {enabled: true, problemTriggers: {enabled: true}}}}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: does not pass problem triggers with routines off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, routines: {enabled: false, problemTriggers: {enabled: true}}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: does not pass problem triggers with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, routines: {enabled: true, problemTriggers: {enabled: true}}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: passes the device access switch with every switch on
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with teknoirbot.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: false, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with the agent off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: false}, council: {enabled: true, deviceAccess: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with the council off
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: false, deviceAccess: {enabled: true}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with deviceAccess.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: false}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: does not pass device access with deviceAccess.enabled the string "true"
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: "true"}}}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}

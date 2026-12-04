@@ -1,0 +1,164 @@
+{{- /*
+Scrape of the per-device media relays and dialers that device-controller creates for a live device:
+PeerAuthentications that make the two metrics ports STRICT (a mesh TLS scrape works only there) and
+one ServiceMonitor per kind of pod. Every controller-made Service carries
+app.kubernetes.io/managed-by: device-controller plus ztna.teknoir.org/component; the chart's own
+Service wg-media-relays has the component but no managed-by, and the wgt-* tunnel pods and Services
+in teknoir-ztna (the devices' lifeline) have no component. The selectors below require both labels
+(or exactly the component, for the PeerAuthentications), so none of those is ever selected. Copy of
+the hub pattern in templates/hub.yaml.
+*/ -}}
+{{- $media := .Values.media | default dict }}
+{{- $mediaMetrics := $media.metrics | default dict }}
+{{- if and $media.enabled $mediaMetrics.enabled .Values.metrics.serviceMonitor.enabled }}
+{{- if .Values.metrics.serviceMonitor.tlsConfig }}
+---
+# Prometheus scrapes with the Istio workload certificate but does not offer Istio's ALPN
+# (istio, istio-http/1.1, ...). In PERMISSIVE mode the sidecar's TLS filter chain requires those
+# ALPNs, so a plain TLS client is reset (errno 104); a STRICT port has a TLS chain without the ALPN
+# requirement. So the mediamtx metrics port alone is STRICT (the rest of the namespace stays
+# PERMISSIVE); the AuthorizationPolicy the controller renders on 9998 admits only the metrics
+# principal (device-controller ztna.media.metricsPrincipals). The selector is exactly the relay
+# component label: the wgt-* tunnel pods carry none, so they can never be selected.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: media-relay-metrics-strict
+  namespace: teknoir-media
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  selector:
+    matchLabels:
+      ztna.teknoir.org/component: media-relay
+  mtls:
+    mode: PERMISSIVE
+  portLevelMtls:
+    9998:
+      mode: STRICT
+---
+# Same for the media dialers (net/http metrics on 8096) in this namespace. Selector exactly the
+# dialer component label: the wgt-* tunnel pods are the devices' lifeline and carry no component
+# label, so nothing here can ever select them.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: media-dialer-metrics-strict
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+spec:
+  selector:
+    matchLabels:
+      ztna.teknoir.org/component: media-dialer
+  mtls:
+    mode: PERMISSIVE
+  portLevelMtls:
+    8096:
+      mode: STRICT
+{{- end }}
+---
+# The relays: Service wgm-<hash> in teknoir-media, port http-metrics 9998. Bookkeeping labels
+# managed-by and component keep the chart's own Service wg-media-relays (component media-relay, no
+# managed-by) out; the teamspace and device labels become the series' labels.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: media-relays
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+    {{- toYaml .Values.metrics.serviceMonitor.labels | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  namespaceSelector:
+    matchNames:
+      - teknoir-media
+  selector:
+    matchLabels:
+      app.kubernetes.io/managed-by: device-controller
+      ztna.teknoir.org/component: media-relay
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      {{- with .Values.metrics.serviceMonitor.scheme }}
+      scheme: {{ . }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.tlsConfig }}
+      tlsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # One job for every relay; the per-device labels come from the Service. action is written
+      # explicitly on every entry: the CRD defaults it, and a defaulted edit leaves ArgoCD OutOfSync.
+      relabelings:
+        - action: replace
+          targetLabel: job
+          replacement: media-relay
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_service_label_ztna_teknoir_org_teamspace
+          targetLabel: teamspace
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_service_label_ztna_teknoir_org_device
+          targetLabel: device
+      metricRelabelings:
+        - action: keep
+          sourceLabels:
+            - __name__
+          regex: "paths(_readers|_inbound_bytes|_outbound_bytes|_inbound_frames_in_error)?"
+  sampleLimit: 500
+---
+# The dialers: Service wgm-<hash> in this namespace, port http-metrics 8096. Same selector
+# bookkeeping; the wgt-* tunnel Services have managed-by but no component label, so they are never
+# selected.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: media-dialers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: teknoir-ztna
+    {{- toYaml .Values.metrics.serviceMonitor.labels | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/managed-by: device-controller
+      ztna.teknoir.org/component: media-dialer
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      {{- with .Values.metrics.serviceMonitor.scheme }}
+      scheme: {{ . }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.tlsConfig }}
+      tlsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      relabelings:
+        - action: replace
+          targetLabel: job
+          replacement: media-dialer
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_service_label_ztna_teknoir_org_teamspace
+          targetLabel: teamspace
+        - action: replace
+          sourceLabels:
+            - __meta_kubernetes_service_label_ztna_teknoir_org_device
+          targetLabel: device
+      metricRelabelings:
+        - action: keep
+          sourceLabels:
+            - __name__
+          regex: "wg_media_dialer_.*"
+  sampleLimit: 100
+{{- end }}
