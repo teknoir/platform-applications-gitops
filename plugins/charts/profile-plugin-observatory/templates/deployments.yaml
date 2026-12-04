@@ -160,26 +160,6 @@ spec:
           resources:
             {{- toYaml .Values.wssMqtt.resources | nindent 12 }}
           {{- end }}
-        - name: observatory-snapshot-exporter
-          image: "{{ .Values.snapshotExporter.image.registry }}:{{ .Values.snapshotExporter.image.version }}"
-          imagePullPolicy: IfNotPresent
-          env:
-          - name: APP_NAME
-            value: "snapshot-exporter"
-          - name: APP_VERSION
-            value: "{{ .Values.snapshotExporter.image.version | splitList "@" | first }}"
-          - name: SCHEDULER_INTERVAL
-            value: "{{ .Values.flushCacheBufferInterval }}"
-          - name: LOG_LEVEL
-            value: "{{ .Values.logLevel }}"
-          - name: GOOGLE_CLOUD_PROJECT
-            value: "{{ .Values.projectId }}"
-          - name: GCLOUD_STORAGE_BUCKET
-            value: "{{ .Release.Namespace }}.{{ .Values.domain }}"
-          {{- if .Values.snapshotExporter.resources }}
-          resources:
-            {{- toYaml .Values.snapshotExporter.resources | nindent 12 }}
-          {{- end }}
       volumes:
         - name: keydb-persistent-storage
           persistentVolumeClaim:

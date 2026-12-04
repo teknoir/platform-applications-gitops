@@ -350,7 +350,6 @@ class PinFlow(unittest.TestCase):
         self.assertEqual(PI.get_leaf(after, "mediaService.image.registry"),
                          "ghcr.io/teknoir/observatory-media-service")
         for key in ("wssMqtt.image.version", "wssMqtt.image.registry",
-                    "snapshotExporter.image.version", "snapshotExporter.image.registry",
                     "keydb.image.version", "observatory.image.version"):
             self.assertEqual(PI.get_leaf(after, key), PI.get_leaf(before, key), key)
         self.assertEqual(len(after.split("\n")), len(before.split("\n")))

@@ -168,16 +168,6 @@ tests:
           value: observatory-media-service
       - notExists:
           path: spec.template.metadata.annotations
-  - it: the snapshot exporter has a memory request and limit
-    template: templates/deployments.yaml
-    documentIndex: 0
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[?(@.name == "observatory-snapshot-exporter")].resources.limits.memory
-          value: 384Mi
-      - equal:
-          path: spec.template.spec.containers[?(@.name == "observatory-snapshot-exporter")].resources.requests.memory
-          value: 128Mi
   # wss-mqtt needs a build whose camera filter matches NVR frames (sha-71e82286 or later). Kargo pins it since CI v4
   # P9.1 (pin-observatory-wss-mqtt, main builds only, all descendants of 71e82286), so this asserts the pinned shape,
   # not one build: an exact value would fail every Kargo pin PR (#302).
