@@ -180,7 +180,7 @@ tests:
     asserts:
       - equal: {path: spec.type, value: mobile-robot}
       - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
-      - equal: {path: 'spec.applications[0].revision', value: e24888b618dffb6754fc652b862e691dbaf302b5}
+      - equal: {path: 'spec.applications[0].revision', value: 93862969bb3d3a812d390dea74ba68d057e0717c}
 
   - it: labels the robots with real NVR cameras, so they get no mock cameras
     templates:
