@@ -473,7 +473,7 @@ platformRobots:
       applications:
         - path: robots/sensor-unit-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 5be082f788a6ce792f54b2f9dc3a0c56f1f5b65f
+          revision: 93862969bb3d3a812d390dea74ba68d057e0717c
       device: rpi4-white-se
       nodes:
         - nodeName: teknoir-master
