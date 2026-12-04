@@ -171,7 +171,7 @@ tests:
     asserts:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
-      - equal: {path: 'spec.applications[0].revision', value: e24888b618dffb6754fc652b862e691dbaf302b5}
+      - equal: {path: 'spec.applications[0].revision', value: 93862969bb3d3a812d390dea74ba68d057e0717c}
 
   - it: runs the NVR, Triton and Observatory pipeline on mobile-01 (camera on its Raspberry Pi)
     templates:
