@@ -55,10 +55,15 @@ tests:
     asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
 
-  - it: passes no problem triggers parameter with the default values
+  - it: passes the problem triggers switch with the default (staging) values
     set: {project: teknoir-cloud, ztna.enabled: true}
     asserts:
       - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.enabled, value: "true"}}
+      - contains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
+
+  - it: passes no problem triggers parameter with problemTriggers.enabled false
+    set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {council: {routines: {problemTriggers: {enabled: false}}}}}
+    asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.routines.problemTriggers.enabled, value: "true"}}
 
   - it: passes the problem triggers switch with routines on
