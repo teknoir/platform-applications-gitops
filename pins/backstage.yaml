@@ -7,8 +7,8 @@ backstage:
   # backstage main f62e26e3 (#462: device credentials carry the Harbor registry mirror, harbor plan phase 1b), built by
   # image.yml (run 45416862713). Previous pin, main dce12b42 (#457):
   # ghcr.io/teknoir/backstage-app:sha-dce12b42@sha256:5fbb6712c427765204bead405c315f96436ec63a1557428475490b2b8d82ea68
-  image: harbor.teknoir.cloud/teknoir/backstage-app:sha-de0a5c60@sha256:5d28e0599469e0c273363378caef9094d22315a97b77c6ef634d45670aebc696
+  image: harbor.teknoir.cloud/teknoir/backstage-app:sha-5cbb25ad@sha256:e0ab7a7c56caeb2f267f4b0352e1c21531f38d7ae82183d02144f0ac39f80c09
 backstageApi:
   # backstage main f62e26e3 (see backstage.image). Previous pin:
   # ghcr.io/teknoir/backstage:sha-dce12b42@sha256:d1a8622c573258385041a7f73bfeac969f721288b0fd7929991bbabed62f0d54
-  image: harbor.teknoir.cloud/teknoir/backstage:sha-de0a5c60@sha256:191c23643e2b486ac2c917da028907da438d2aae667a7ec9b79b539f63673a6c
+  image: harbor.teknoir.cloud/teknoir/backstage:sha-5cbb25ad@sha256:4f3e79b778d4b6b9d2c8cfcb52f4da6c35b266af8e381d024756aca6ddeb3122
