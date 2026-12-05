@@ -132,8 +132,6 @@ spec:
             value: "8080"
           - name: INTERNAL_WSS_PORT
             value: "8081"
-          - name: CHECK_ACTIVE_INTERVAL
-            value: "10000"
           - name: TIME_INTERVAL
             value: "60000"
           - name: FLUSH_CACHE_BUFFER_INTERVAL

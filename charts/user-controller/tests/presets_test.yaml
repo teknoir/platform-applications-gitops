@@ -17,11 +17,12 @@ tests:
         documentIndex: 0
       - equal:
           path: spec.authpolicy[0].rules[0].to[0].operation.paths[1]
-          value: "/{{.namespace}}/ws*"
-        documentIndex: 0
-      - equal:
-          path: spec.authpolicy[0].rules[0].to[0].operation.paths[2]
           value: "/{{.namespace}}/media-service*"
+        documentIndex: 0
+      # The websocket image stream is retired (plans/retire-ws-image-stream.md step 6): no /<ns>/ws* path.
+      - notContains:
+          path: spec.authpolicy[0].rules[0].to[0].operation.paths
+          content: "/{{.namespace}}/ws*"
         documentIndex: 0
       - equal:
           path: spec.authpolicy[1].rules[0].to[0].operation.paths[0]
@@ -29,11 +30,12 @@ tests:
         documentIndex: 0
       - equal:
           path: spec.authpolicy[1].rules[0].to[0].operation.paths[1]
-          value: "/{{.namespace}}/ws*"
-        documentIndex: 0
-      - equal:
-          path: spec.authpolicy[1].rules[0].to[0].operation.paths[2]
           value: "/{{.namespace}}/media-service*"
+        documentIndex: 0
+      # The websocket image stream is retired (plans/retire-ws-image-stream.md step 6): no /<ns>/ws* path.
+      - notContains:
+          path: spec.authpolicy[1].rules[0].to[0].operation.paths
+          content: "/{{.namespace}}/ws*"
         documentIndex: 0
 
   # The EMQX dashboard proxy (port 18083, profile-plugin-emqx >= 0.0.109) is owners only.
