@@ -16,7 +16,7 @@ REPO = os.path.dirname(H.SCRIPTS)
 # One per source kind: a Chart.yaml dependency, a Chart.lock entry, a Chart.yaml dependency of another chart.
 WANT = [
     "https://codecentric.github.io/helm-charts",             # charts/auth/Chart.yaml and Chart.lock
-    "https://istio-release.storage.googleapis.com/charts",   # charts/istio/Chart.lock
+    "https://blob.istio.io/istio-release/charts",   # charts/istio/Chart.lock
     "https://prometheus-community.github.io/helm-charts",    # charts/monitoring/Chart.yaml and Chart.lock
     "https://l7mp.io/stunner",                               # charts/stunner/Chart.yaml and Chart.lock
 ]
