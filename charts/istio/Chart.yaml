@@ -8,19 +8,19 @@ dependencies:
   - name: base
     alias: istio-base
     version: 1.29.2
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"
   - name: istiod
     version: 1.29.2
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"
   - name: gateway
     alias: istio-ingressgateway
     version: 1.29.2
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"
   - name: gateway
     alias: istio-ingressgateway-public
     version: 1.29.2
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"
   - name: gateway
     alias: istio-egressgateway
     version: 1.29.2
-    repository: "https://istio-release.storage.googleapis.com/charts"
+    repository: "https://blob.istio.io/istio-release/charts"
