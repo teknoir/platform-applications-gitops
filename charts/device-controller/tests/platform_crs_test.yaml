@@ -162,7 +162,7 @@ tests:
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
-      - equal: {path: 'spec.applications[0].revision', value: c1795652bff869f5934479db41723eea7aee4a0d}
+      - equal: {path: 'spec.applications[0].revision', value: 4adaf62d200cde885988883d6395d5be15fe42be}
 
   - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
     templates:
