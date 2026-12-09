@@ -538,9 +538,10 @@ platformRobots:
       applications:
         # Values-only overlays on types/vision and the nvidia-rtx class, plus the ros chart only this robot runs
         # (teknoir-demo-gitops layered layout, G7).
+        # 1c74d7be (#30) = the layered layout plus the released sim artifact that publishes robot_* telemetry.
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
+          revision: 1c74d7bed9c75d51c63adb096ffe3c0be626d1a9
       device: rtx2000-ada-128gb-se
       nodes:
         - nodeName: teknoir-master
