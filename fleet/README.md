@@ -11,6 +11,29 @@ to new robot content is one small gitops PR.
 2. A gitops PR sets `revision: F` in `fleet/<class>.yaml`.
 3. Kargo promotes and verifies that commit like any other gitops change: the class DAS then send `F`.
 
+## What a class fleet carries
+
+Since the layered layout (teknoir-demo-gitops `e5247641`), a class DAS sends two applications:
+- the shared Prometheus file `fleets/gpu-metrics/prometheus.yaml`;
+- the folder of its class, for example `fleets/gpu-jetson/`.
+
+That folder holds what the hardware dictates and nothing else:
+- the GPU exporter;
+- values-only overlays on the vision charts (`nvr`, `triton`, `observatory-pipeline`), with the image builds for the architecture and the limits for the board.
+
+The vision charts themselves come from the robot type (`types/vision`). An overlay needs that base. A robot of the class whose type has no vision charts does not run those overlays: device-controller does not apply them and reports `<item> has no spec.chart or spec.chartContent in any layer` as a problem of the Device.
+
+## Staging a class change through a ring
+
+A move of `fleet/<class>.yaml` reaches every robot of the class at once. To stage it, use the DAS `ring-early` (label `ring: early`, priority 10, so its values win over the class fleet):
+
+1. In `ring-early`, point the paths that change at the new commit `F`.
+2. Kargo ships and verifies it. Check the ring's robot (vision-station-02) on its pages and its metrics.
+3. Move `fleet/<class>.yaml` to `F`.
+4. Point the ring's paths back at its own folder, `fleets/ring-early`.
+
+The ring then holds only what is ahead of the class. `fleets/ring-early` keeps the next candidate builds, so the ring is never empty.
+
 ## The class of a robot
 
 The class of a robot is the label `teknoir.org/hw-class` on its Robot in
