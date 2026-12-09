@@ -221,13 +221,13 @@ tests:
       - equal: {path: 'metadata.labels.site', value: karlstad}
       - matchRegex: {path: 'spec.device', pattern: '^(orin-agx-32gb-se|rpi4-white-se|rtx2000-ada-128gb-se|orin-agx-64gb-se)$'}
 
-  - it: pins vision-station-01's overlays and its ros chart at the layered-layout commit D (G7)
+  - it: pins vision-station-01's overlays and its ros chart (the released sim artifact, teknoir-demo-gitops #30)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
-      - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
+      - equal: {path: 'spec.applications[0].revision', value: 1c74d7bed9c75d51c63adb096ffe3c0be626d1a9}
 
   - it: pins sensor-unit-01's camera overlay at the layered-layout commit D (G9)
     templates:
