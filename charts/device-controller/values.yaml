@@ -286,7 +286,9 @@ platformDeviceApplicationSets:
         teknoir.org/hw-class: nvidia-rtx
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-nvidia/gpu-metrics.yaml}
+      # The whole class folder: the GPU exporter plus the x86 NVR and Triton images and limits (overlays on
+      # types/vision), from the layered layout on.
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-nvidia}
   - name: gpu-jetson
     namespace: teknoir-demo
     fleet: jetson-orin
@@ -312,6 +314,19 @@ platformDeviceApplicationSets:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml, revision: e52476414f420d841687bfc885c2a33fa818536d}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson, revision: e52476414f420d841687bfc885c2a33fa818536d}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
+  # The development ring: devstudio and a pinned Jupyter on the robots people develop on (label ring=dev), on the
+  # robot's k3s server. No node_role: the charts select node-role.kubernetes.io/control-plane, which every robot's
+  # server has (teknoir.org/node-role is set only when a node first registers).
+  - name: ring-dev
+    namespace: teknoir-demo
+    annotations:
+      teknoir.org/display-name: Development ring
+      teknoir.org/description: Devstudio and Jupyter on the robots people develop on (label ring=dev)
+    selector:
+      matchLabels:
+        ring: dev
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -424,6 +439,11 @@ platformRobotTypes:
   - name: vision-station
     namespace: teknoir-demo
     spec:
+      # The vision capability (teknoir-demo-gitops types/vision); gpu-nvidia adds the x86 images and limits.
+      applications:
+        - path: types/vision
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - vision
         - nvr
@@ -507,6 +527,7 @@ platformRobots:
       teknoir.org/hw-class: nvidia-rtx
       teknoir.org/cameras: nvr
       site: karlstad
+      ring: dev
     spec:
       applications:
         - path: robots/vision-station-01

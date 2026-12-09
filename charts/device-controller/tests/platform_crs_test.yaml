@@ -13,14 +13,14 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the seven default DAS documents; demo-test has only the fixed annotation and label, and no priority
+  - it: keeps the eight default DAS documents; demo-test has only the fixed annotation and label, and no priority
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector:
       path: metadata.name
       value: demo-test
     asserts:
-      - hasDocuments: {count: 7}
+      - hasDocuments: {count: 8}
       - equal:
           path: metadata.annotations
           value: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
@@ -163,6 +163,35 @@ tests:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson, revision: e52476414f420d841687bfc885c2a33fa818536d}
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
+  - it: gives vision-station the vision capability at the layered-layout commit D (G6)
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: vision-station}
+    asserts:
+      - equal:
+          path: spec.applications
+          value:
+            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
+
+  - it: renders ring-dev on the robots labelled ring=dev, without node_role or priority (G6)
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: ring-dev}
+    asserts:
+      - notExists: {path: spec.priority}
+      - equal: {path: spec.selector, value: {matchLabels: {ring: dev}}}
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
+
+  - it: puts vision-station-01 in the development ring (G6)
+    templates:
+      - templates/platform-robots.yaml
+    documentSelector: {path: metadata.name, value: vision-station-01}
+    asserts:
+      - equal: {path: 'metadata.labels.ring', value: dev}
+
   - it: pins mobile-robot's notebook and devstudio apps to the devstudio 0.1.0 commit
     templates:
       - templates/platform-robot-types.yaml
@@ -266,9 +295,9 @@ tests:
       - equal: {path: 'metadata.labels["teknoir.org/fleet"]', value: nvidia-rtx}
       - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
       - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
-      - equal: {path: 'spec.applications[0].revision', value: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882}
-      - equal: {path: 'spec.applications[1].path', value: fleets/gpu-nvidia/gpu-metrics.yaml}
-      - equal: {path: 'spec.applications[1].revision', value: 88e9c3596bc8bc441c738da2ba4fdb97f6afd882}
+      - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
+      - equal: {path: 'spec.applications[1].path', value: fleets/gpu-nvidia}
+      - equal: {path: 'spec.applications[1].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
 
   - it: renders the fleet revision on every application of an entry with fleet
     templates:
