@@ -426,6 +426,12 @@ platformRobotTypes:
   - name: sensor-unit
     namespace: teknoir-demo
     spec:
+      # The Pi's camera relay (teknoir-demo-gitops types/sensor-unit): nvr as a relay only, Pi-sized; a robot adds
+      # its cameras, and the camera login is an override on the Device, never in git.
+      applications:
+        - path: types/sensor-unit
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - sensors
         - io
