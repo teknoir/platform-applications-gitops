@@ -190,14 +190,14 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
       - equal: {path: 'spec.applications[0].revision', value: 4adaf62d200cde885988883d6395d5be15fe42be}
 
-  - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
+  - it: runs the lab-robot NVR on vision-station-02 (its overlays at the layered-layout commit D, G2)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
     asserts:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
-      - equal: {path: 'spec.applications[0].revision', value: 4adaf62d200cde885988883d6395d5be15fe42be}
+      - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
 
   - it: runs the NVR, Triton and Observatory pipeline on mobile-01 (camera on its Raspberry Pi)
     templates:

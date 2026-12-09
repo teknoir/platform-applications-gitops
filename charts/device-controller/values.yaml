@@ -527,9 +527,10 @@ platformRobots:
       ring: early
     spec:
       applications:
+        # Values-only overlays on types/vision and the Jetson class (teknoir-demo-gitops layered layout, G2).
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 4adaf62d200cde885988883d6395d5be15fe42be
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       device: orin-agx-64gb-se
       nodes:
         - nodeName: vision-station-02-vision
