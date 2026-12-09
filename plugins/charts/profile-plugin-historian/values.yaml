@@ -25,7 +25,7 @@ historianStreams:
   image:
     registry: harbor.teknoir.cloud/teknoir/observatory-event-processing-app
     # Pinned by Kargo Stage pin-observatory-event-processing-app (scripts/images.yaml) from Harbor since CI v4 P9.1: never edit by hand.
-    version: sha-1cd05836@sha256:37736a5de5930ee57f3810eef0685436155e9f4a1d22d29957c056f459207de7
+    version: sha-d07e2f49@sha256:b067311cdb9c1aa380b3ee51191819a7592348454b85ba110bd30794a358a0fa
 
 mongodb:
   image:
