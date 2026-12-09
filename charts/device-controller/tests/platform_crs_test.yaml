@@ -192,6 +192,16 @@ tests:
     asserts:
       - equal: {path: 'metadata.labels.ring', value: dev}
 
+  - it: gives sensor-unit the relay-only nvr at the layered-layout commit D (G8)
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: sensor-unit}
+    asserts:
+      - equal:
+          path: spec.applications
+          value:
+            - {path: types/sensor-unit, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
+
   - it: pins mobile-robot's notebook and devstudio apps to the devstudio 0.1.0 commit
     templates:
       - templates/platform-robot-types.yaml
