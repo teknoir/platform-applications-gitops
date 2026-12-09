@@ -530,9 +530,11 @@ platformRobots:
       ring: dev
     spec:
       applications:
+        # Values-only overlays on types/vision and the nvidia-rtx class, plus the ros chart only this robot runs
+        # (teknoir-demo-gitops layered layout, G7).
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 4adaf62d200cde885988883d6395d5be15fe42be
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       device: rtx2000-ada-128gb-se
       nodes:
         - nodeName: teknoir-master
