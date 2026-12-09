@@ -296,6 +296,22 @@ platformDeviceApplicationSets:
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson/gpu-metrics.yaml}
+  # The early rollout ring (teknoir-demo-gitops plans/robot-config-examples.md 2.3): the robots labelled ring=early
+  # take the next build first. priority 10 makes it win over the class fleet where both set a key (the
+  # gpu-metrics-app tag). Until the class fleet points at the same commit (G4), it also carries the class paths at D.
+  - name: ring-early
+    namespace: teknoir-demo
+    priority: 10
+    annotations:
+      teknoir.org/display-name: Early ring
+      teknoir.org/description: The robots that take the next build first (label ring=early); wins over the hardware-class fleets
+    selector:
+      matchLabels:
+        ring: early
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml, revision: e52476414f420d841687bfc885c2a33fa818536d}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson, revision: e52476414f420d841687bfc885c2a33fa818536d}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -426,6 +442,12 @@ platformRobotTypes:
   - name: vision-station-jetson
     namespace: teknoir-demo
     spec:
+      # The vision capability every vision robot runs (teknoir-demo-gitops types/vision): nvr, triton, the
+      # Observatory pipeline and mediamtx, arch-neutral; gpu-jetson adds the Jetson images and limits.
+      applications:
+        - path: types/vision
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - vision
         - nvr
@@ -502,6 +524,7 @@ platformRobots:
       teknoir.org/cameras: nvr
       gpu: jetson
       site: karlstad
+      ring: early
     spec:
       applications:
         - path: robots/vision-station-02

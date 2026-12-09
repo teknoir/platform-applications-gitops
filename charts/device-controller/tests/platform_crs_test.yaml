@@ -13,14 +13,14 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the six default DAS documents with only the fixed annotation and label, and no priority
+  - it: keeps the seven default DAS documents; demo-test has only the fixed annotation and label, and no priority
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector:
       path: metadata.name
       value: demo-test
     asserts:
-      - hasDocuments: {count: 6}
+      - hasDocuments: {count: 7}
       - equal:
           path: metadata.annotations
           value: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
@@ -136,6 +136,32 @@ tests:
       - equal: {path: 'spec.nodes[0].hardware', value: nv-jetson-agx-orin-devkit-64Gb-l4tr36.5.0}
       - equal: {path: 'spec.nodes[0].labels', value: {teknoir.org/gpu: jetson}}
       - equal: {path: 'spec.nodes[0].k3s', value: server}
+
+  - it: gives vision-station-jetson the vision capability at the layered-layout commit D (G1)
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: vision-station-jetson}
+    asserts:
+      - equal:
+          path: spec.applications
+          value:
+            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
+
+  - it: renders ring-early with priority 10 on the robots labelled ring=early, with the class paths and the ring at D (G1)
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: ring-early}
+    asserts:
+      - equal: {path: spec.priority, value: 10}
+      - equal: {path: spec.selector, value: {matchLabels: {ring: early}}}
+      - notExists: {path: 'metadata.labels["teknoir.org/fleet"]'}
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: Early ring}
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml, revision: e52476414f420d841687bfc885c2a33fa818536d}
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson, revision: e52476414f420d841687bfc885c2a33fa818536d}
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
   - it: pins mobile-robot's notebook and devstudio apps to the devstudio 0.1.0 commit
     templates:
@@ -387,7 +413,7 @@ tests:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
     asserts:
-      - equal: {path: metadata.labels, value: {gpu: jetson, site: karlstad, teknoir.org/cameras: nvr, teknoir.org/hw-class: jetson-orin}}
+      - equal: {path: metadata.labels, value: {gpu: jetson, ring: early, site: karlstad, teknoir.org/cameras: nvr, teknoir.org/hw-class: jetson-orin}}
       - equal: {path: 'metadata.annotations["teknoir.org/managed-by"]', value: gitops}
 
   - it: refuses a Robot entry that sets teknoir.org/managed-by as a label
