@@ -162,7 +162,7 @@ tests:
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
-      - equal: {path: 'spec.applications[0].revision', value: c1795652bff869f5934479db41723eea7aee4a0d}
+      - equal: {path: 'spec.applications[0].revision', value: 4adaf62d200cde885988883d6395d5be15fe42be}
 
   - it: runs the lab-robot NVR on vision-station-02 (the Jetson type, its own apps pinned)
     templates:
@@ -171,7 +171,7 @@ tests:
     asserts:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
-      - equal: {path: 'spec.applications[0].revision', value: d3035edb29dc8e1c3530cab0ad527506ad9308a1}
+      - equal: {path: 'spec.applications[0].revision', value: 4adaf62d200cde885988883d6395d5be15fe42be}
 
   - it: runs the NVR, Triton and Observatory pipeline on mobile-01 (camera on its Raspberry Pi)
     templates:
@@ -180,7 +180,7 @@ tests:
     asserts:
       - equal: {path: spec.type, value: mobile-robot}
       - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
-      - equal: {path: 'spec.applications[0].revision', value: c1795652bff869f5934479db41723eea7aee4a0d}
+      - equal: {path: 'spec.applications[0].revision', value: 4adaf62d200cde885988883d6395d5be15fe42be}
 
   - it: labels the robots with real NVR cameras, so they get no mock cameras
     templates:
