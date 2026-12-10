@@ -499,6 +499,8 @@ platformRobots:
       teknoir.org/hw-class: jetson-orin
       teknoir.org/cameras: nvr
       site: karlstad
+      # Development ring (G3): devstudio and the pinned Jupyter of fleets/ring-dev win over the type's copies.
+      ring: dev
     spec:
       applications:
         - path: robots/mobile-01
