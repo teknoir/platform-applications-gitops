@@ -464,7 +464,6 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: jetson-orin
-      teknoir.org/cameras: nvr
       site: karlstad
       # Development ring (G3): devstudio and the pinned Jupyter of fleets/ring-dev win over the type's copies.
       ring: dev
@@ -502,7 +501,6 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: nvidia-rtx
-      teknoir.org/cameras: nvr
       site: karlstad
       ring: dev
     spec:
@@ -522,8 +520,6 @@ platformRobots:
     namespace: teknoir-demo
     labels:
       teknoir.org/hw-class: jetson-orin
-      teknoir.org/cameras: nvr
-      gpu: jetson
       site: karlstad
       ring: early
     spec:
