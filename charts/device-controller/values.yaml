@@ -289,7 +289,9 @@ platformDeviceApplicationSets:
         teknoir.org/hw-class: jetson-orin
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson/gpu-metrics.yaml}
+      # The whole class folder: the GPU exporter plus the Jetson NVR, Triton and pipeline images and limits
+      # (overlays on types/vision), from the layered layout on (G4).
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson}
   # The early rollout ring (teknoir-demo-gitops plans/robot-config-examples.md 2.3): the robots labelled ring=early
   # take the next build first. priority 10 makes it win over the class fleet where both set a key (the
   # gpu-metrics-app tag). Until the class fleet points at the same commit (G4), it also carries the class paths at D.
@@ -361,15 +363,16 @@ platformRobotTypes:
   - name: mobile-robot
     namespace: teknoir-demo
     spec:
+      # The vision capability every vision robot runs (types/vision), then what makes it mobile (types/mobile-robot:
+      # mediamtx on the io node). Order matters: the second overlays the first. Devstudio and Jupyter come from the
+      # development ring (ring-dev), not the type (G4).
       applications:
-        - node_role: vision
-          path: test/notebook.yaml
+        - path: types/vision
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: b35465914439f74af8d540645c339e3773092d69
-        - node_role: vision
-          path: common/devstudio.yaml
+          revision: e52476414f420d841687bfc885c2a33fa818536d
+        - path: types/mobile-robot
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: b35465914439f74af8d540645c339e3773092d69
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - vision
         - nvr
