@@ -247,16 +247,12 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
       - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: labels the robots with real NVR cameras, so they get no mock cameras
+  - it: drops the mock-era labels teknoir.org/cameras and gpu from the robots (G11)
     templates:
       - templates/platform-robots.yaml
     asserts:
-      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
-        documentSelector: {path: metadata.name, value: vision-station-01}
-      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
-        documentSelector: {path: metadata.name, value: vision-station-02}
-      - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
-        documentSelector: {path: metadata.name, value: mobile-01}
+      - notExists: {path: 'metadata.labels["teknoir.org/cameras"]'}
+      - notExists: {path: metadata.labels.gpu}
 
   - it: keeps the mock DAS selector, node role and Backstage annotations
     templates:
@@ -442,7 +438,7 @@ tests:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
     asserts:
-      - equal: {path: metadata.labels, value: {gpu: jetson, ring: early, site: karlstad, teknoir.org/cameras: nvr, teknoir.org/hw-class: jetson-orin}}
+      - equal: {path: metadata.labels, value: {ring: early, site: karlstad, teknoir.org/hw-class: jetson-orin}}
       - equal: {path: 'metadata.annotations["teknoir.org/managed-by"]', value: gitops}
 
   - it: refuses a Robot entry that sets teknoir.org/managed-by as a label
