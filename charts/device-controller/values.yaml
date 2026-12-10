@@ -259,20 +259,12 @@ fleets: {}
 # An entry may also set optional labels and annotations maps and an integer priority; they
 # are merged under the fixed label and annotation (which always win), and priority is
 # emitted only when the key is present.
-# teknoir-demo: the starter apps of teknoir-demo-gitops on the test devices (label
-# device-group=test), as on r415 before the move to vpro (2026-10-16).
+# teknoir-demo: the fleets of the demo robots (teknoir-demo-gitops, layout in its README).
+# The retired demo-test (devstudio and notebook on device-group=test, now ring-dev) and mock-vision
+# (mock cameras, replaced by the NVR) were removed on 2026-12-10.
 # Revisions are commit SHAs (teknoir-demo-gitops main on 2026-10-17), so a push to that repo
 # does not change staging by itself; move them with a PR to main, which Kargo then ships (staging-releases.md).
 platformDeviceApplicationSets:
-  - name: demo-test
-    namespace: teknoir-demo
-    selector:
-      matchLabels:
-        device-group: test
-    applications:
-      # devstudio chart 0.1.0: Node-RED 5.0.10, Teknoir theme (teknoir-demo-gitops #7, 2026-11-23).
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: common/devstudio.yaml, revision: b35465914439f74af8d540645c339e3773092d69}
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: common/notebook.yaml, revision: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
   # The class DAS of the hardware classes nvidia-rtx and jetson-orin: GPU metrics on the platform, the on-device
   # Prometheus, the GPU exporter and gpu-metrics-app (publishes to MQTT). They select on the Robot label
   # teknoir.org/hw-class (copied onto the Device), and their commit lives in fleet/<class>.yaml (fleet: <class>),
@@ -358,33 +350,6 @@ platformDeviceApplicationSets:
           operator: Exists
     applications:
       - path: apps/mock-robot-telemetry
-        repo_url: https://github.com/teknoir/teknoir-demo-gitops
-        revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
-  - name: mock-vision
-    namespace: teknoir-demo
-    annotations:
-      teknoir.org/description: A simulated NVR camera and vision model results on the vision node (mock data, replace with the NVR later)
-      teknoir.org/display-name: Mock cameras and vision
-    selector:
-      matchExpressions:
-        - key: teknoir.org/robot-type
-          operator: In
-          values:
-            - vision-station
-            - vision-station-jetson
-            - mobile-robot
-        # A robot with real NVR cameras (teknoir.org/cameras: nvr) shows those on its page, not the mocks.
-        - key: teknoir.org/cameras
-          operator: NotIn
-          values:
-            - nvr
-    applications:
-      - node_role: vision
-        path: apps/mock-camera
-        repo_url: https://github.com/teknoir/teknoir-demo-gitops
-        revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
-      - node_role: vision
-        path: apps/mock-vision
         repo_url: https://github.com/teknoir/teknoir-demo-gitops
         revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
 
