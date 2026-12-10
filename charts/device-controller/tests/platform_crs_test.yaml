@@ -133,7 +133,7 @@ tests:
           value:
             - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: renders ring-early with priority 10 on the robots labelled ring=early, with the class paths and the ring at D (G1)
+  - it: renders ring-early with priority 10 on the robots labelled ring=early, with only its own folder at D (G1, trimmed after G4)
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: ring-early}
@@ -145,8 +145,6 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml, revision: e52476414f420d841687bfc885c2a33fa818536d}
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson, revision: e52476414f420d841687bfc885c2a33fa818536d}
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
   - it: gives vision-station the vision capability at the layered-layout commit D (G6)
