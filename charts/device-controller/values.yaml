@@ -294,7 +294,8 @@ platformDeviceApplicationSets:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson}
   # The early rollout ring (teknoir-demo-gitops plans/robot-config-examples.md 2.3): the robots labelled ring=early
   # take the next build first. priority 10 makes it win over the class fleet where both set a key (the
-  # gpu-metrics-app tag). Until the class fleet points at the same commit (G4), it also carries the class paths at D.
+  # gpu-metrics-app tag). It carries only what differs from the class (fleets/ring-early); the class paths come from
+  # gpu-jetson since G4.
   - name: ring-early
     namespace: teknoir-demo
     priority: 10
@@ -305,8 +306,6 @@ platformDeviceApplicationSets:
       matchLabels:
         ring: early
     applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml, revision: e52476414f420d841687bfc885c2a33fa818536d}
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson, revision: e52476414f420d841687bfc885c2a33fa818536d}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
   # The development ring: devstudio and a pinned Jupyter on the robots people develop on (label ring=dev), on the
   # robot's k3s server. No node_role: the charts select node-role.kubernetes.io/control-plane, which every robot's
