@@ -13,32 +13,18 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the eight default DAS documents; demo-test has only the fixed annotation and label, and no priority
+  - it: keeps the six default DAS documents, without the retired demo-test and mock-vision (G10)
     templates:
       - templates/platform-device-application-sets.yaml
-    documentSelector:
-      path: metadata.name
-      value: demo-test
     asserts:
-      - hasDocuments: {count: 8}
+      - hasDocuments: {count: 6}
+      - notMatchRegex: {path: metadata.name, pattern: '^(demo-test|mock-vision)$'}
       - equal:
-          path: metadata.annotations
-          value: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+          path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
+          value: Prune=false,Delete=false
       - equal:
-          path: metadata.labels
-          value: {teknoir.org/managed-by: gitops}
-      - notExists: {path: spec.priority}
-
-  - it: keeps demo-test's two per-application revisions and adds no fleet label
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector:
-      path: metadata.name
-      value: demo-test
-    asserts:
-      - equal: {path: 'spec.applications[0].revision', value: b35465914439f74af8d540645c339e3773092d69}
-      - equal: {path: 'spec.applications[1].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
-      - notExists: {path: 'metadata.labels["teknoir.org/fleet"]'}
+          path: 'metadata.labels["teknoir.org/managed-by"]'
+          value: gitops
 
   - it: emits spec.priority 0 when the entry sets priority 0 explicitly
     templates:
@@ -265,16 +251,6 @@ tests:
         documentSelector: {path: metadata.name, value: vision-station-02}
       - equal: {path: 'metadata.labels["teknoir.org/cameras"]', value: nvr}
         documentSelector: {path: metadata.name, value: mobile-01}
-
-  - it: leaves the robots with NVR cameras out of the mock cameras and vision
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector: {path: metadata.name, value: mock-vision}
-    asserts:
-      - equal: {path: 'spec.selector.matchExpressions[0].values', value: [vision-station, vision-station-jetson, mobile-robot]}
-      - equal:
-          path: 'spec.selector.matchExpressions[1]'
-          value: {key: teknoir.org/cameras, operator: NotIn, values: [nvr]}
 
   - it: keeps the mock DAS selector, node role and Backstage annotations
     templates:
