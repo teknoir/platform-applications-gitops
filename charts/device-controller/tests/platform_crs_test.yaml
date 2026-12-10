@@ -195,15 +195,16 @@ tests:
           value:
             - {path: types/sensor-unit, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: pins mobile-robot's notebook and devstudio apps to the devstudio 0.1.0 commit
+  - it: gives mobile-robot types/vision, then types/mobile-robot, at the layered-layout commit D (G4)
     templates:
       - templates/platform-robot-types.yaml
     documentSelector: {path: metadata.name, value: mobile-robot}
     asserts:
-      - equal: {path: 'spec.applications[0].path', value: test/notebook.yaml}
-      - equal: {path: 'spec.applications[0].revision', value: b35465914439f74af8d540645c339e3773092d69}
-      - equal: {path: 'spec.applications[1].path', value: common/devstudio.yaml}
-      - equal: {path: 'spec.applications[1].revision', value: b35465914439f74af8d540645c339e3773092d69}
+      - lengthEqual: {path: spec.applications, count: 2}
+      - equal: {path: 'spec.applications[0].path', value: types/vision}
+      - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
+      - equal: {path: 'spec.applications[1].path', value: types/mobile-robot}
+      - equal: {path: 'spec.applications[1].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
 
   - it: ships the four Robots, each bound to its device
     templates:
@@ -283,9 +284,9 @@ tests:
       - equal: {path: 'metadata.labels["teknoir.org/fleet"]', value: jetson-orin}
       - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
       - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
-      - equal: {path: 'spec.applications[0].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
-      - equal: {path: 'spec.applications[1].path', value: fleets/gpu-jetson/gpu-metrics.yaml}
-      - equal: {path: 'spec.applications[1].revision', value: 2140e79c8d8815da3bb2bd1a186187322b2d0362}
+      - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
+      - equal: {path: 'spec.applications[1].path', value: fleets/gpu-jetson}
+      - equal: {path: 'spec.applications[1].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
 
   - it: renders gpu-nvidia as the nvidia-rtx class DAS from its fleet pointer
     templates:

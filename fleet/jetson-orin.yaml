@@ -2,4 +2,5 @@
 # DAS of this class send to its robots. Change it by PR; Kargo ships and verifies it like any other gitops change.
 fleets:
   jetson-orin:
-    revision: 2140e79c8d8815da3bb2bd1a186187322b2d0362
+    # teknoir-demo-gitops e5247641: the layered layout (fleets/gpu-jetson holds the Jetson images and limits).
+    revision: e52476414f420d841687bfc885c2a33fa818536d
