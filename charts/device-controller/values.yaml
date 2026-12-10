@@ -471,9 +471,11 @@ platformRobots:
       ring: dev
     spec:
       applications:
+        # Values-only overlays on the mobile-robot type and the jetson-orin class (layered layout, G5). whoami left
+        # git: it is a local item on the robot (teknoir-demo-gitops local/mobile-01/whoami.yaml).
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: 4adaf62d200cde885988883d6395d5be15fe42be
+          revision: e52476414f420d841687bfc885c2a33fa818536d
       device: orin-agx-32gb-se
       nodes:
         - nodeName: teknoir-master
