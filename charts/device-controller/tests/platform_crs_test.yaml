@@ -178,6 +178,13 @@ tests:
     asserts:
       - equal: {path: 'metadata.labels.ring', value: dev}
 
+  - it: puts mobile-01 in the development ring (G3)
+    templates:
+      - templates/platform-robots.yaml
+    documentSelector: {path: metadata.name, value: mobile-01}
+    asserts:
+      - equal: {path: 'metadata.labels.ring', value: dev}
+
   - it: gives sensor-unit the relay-only nvr at the layered-layout commit D (G8)
     templates:
       - templates/platform-robot-types.yaml
