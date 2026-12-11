@@ -82,8 +82,7 @@ contoai:
   hosts:
     - delegated.site
     - "*.delegated.site"
-    - redbluecorner.se
-    - www.redbluecorner.se
+    - test.redbluecorner.se
   tls:
     mode: PASSTHROUGH
     # SIMPLE only: Secret in istio-system, copied out-of-band (NOT managed by this chart).
