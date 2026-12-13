@@ -37,7 +37,7 @@ tests:
     asserts:
       - equal:
           path: data.ZTNA
-          value: '{"agentImage":"ghcr.io/teknoir/wg-agent:sha-0000000a@sha256:1111111111111111111111111111111111111111111111111111111111111111","allowedPorts":[22],"enabled":true,"enrollWindowMinutes":15,"gatewayImage":"ghcr.io/teknoir/wg-gateway:sha-0000000c@sha256:4444444444444444444444444444444444444444444444444444444444444444","hubNamespace":"teknoir-ztna","ingressPrincipals":["cluster.local/ns/istio-system/sa/istio-ingressgateway"],"inspectPrincipals":["cluster.local/ns/teknoir-system/sa/backstage-api"],"terminalImage":"ghcr.io/teknoir/web-terminal:sha-0000000b@sha256:2222222222222222222222222222222222222222222222222222222222222222","terminalRunAsUser":65532}'
+          value: '{"agentImage":"ghcr.io/teknoir/wg-agent:sha-0000000a@sha256:1111111111111111111111111111111111111111111111111111111111111111","allowedPorts":[22],"enabled":true,"enrollWindowMinutes":15,"frameAncestors":["https://teknoir.cloud"],"gatewayImage":"ghcr.io/teknoir/wg-gateway:sha-0000000c@sha256:4444444444444444444444444444444444444444444444444444444444444444","hubNamespace":"teknoir-ztna","ingressPrincipals":["cluster.local/ns/istio-system/sa/istio-ingressgateway"],"inspectPrincipals":["cluster.local/ns/teknoir-system/sa/backstage-api"],"terminalImage":"ghcr.io/teknoir/web-terminal:sha-0000000b@sha256:2222222222222222222222222222222222222222222222222222222222222222","terminalRunAsUser":65532}'
       - equal:
           path: data.DOMAIN
           value: teknoir.cloud
@@ -381,4 +381,96 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "relayNamespace must be teknoir-media"
+
+  - it: includes ztna.frameAncestors in the ZTNA JSON when set and omits it when empty
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://teknoir.cloud
+    asserts:
+      - matchRegex:
+          path: data.ZTNA
+          pattern: '"frameAncestors":\["https://teknoir\.cloud"\]'
+
+  - it: omits frameAncestors from the ZTNA JSON when empty
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors: []
+    asserts:
+      - notMatchRegex:
+          path: data.ZTNA
+          pattern: '"frameAncestors"'
+
+  - it: rejects invalid ztna.frameAncestors entries at render time
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - http://teknoir.cloud
+    asserts:
+      - failedTemplate:
+          errorPattern: "ztna.frameAncestors entry"
+
+  - it: rejects malformed hosts, IPv6 literals, hex labels, and ports over 65535 in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://teknoir.cloud:65536
+    asserts:
+      - failedTemplate:
+          errorPattern: "port out of range"
+
+  - it: rejects leading-dash and trailing-dot hostnames in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://-bad.teknoir.cloud
+    asserts:
+      - failedTemplate:
+          errorPattern: "ztna.frameAncestors entry"
+
+  - it: rejects ambiguous numeric and hex-label hosts in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://1.2.3.0x4
+    asserts:
+      - failedTemplate:
+          errorPattern: "invalid host"
+
+  - it: rejects IPv6 literals in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://[2001:db8::1]
+    asserts:
+      - failedTemplate:
+          errorPattern: "ztna.frameAncestors entry"
 
