@@ -463,6 +463,7 @@ platformRobotTypes:
 # Triton and demo camera since 2026-12-01).
 # teknoir.org/hw-class (CI v4 P8.5): the hardware class of the Robot's device. device-controller copies Robot labels
 # onto the Device, and the class DAS (gpu-jetson, gpu-nvidia) select on it. Classes: jetson-orin, nvidia-rtx, raspberry-pi.
+# userLabels: label keys people may change on this Robot through the fleet API (teknoir.org/user-labels); never also in labels.
 platformRobots:
   - name: mobile-01
     namespace: teknoir-demo

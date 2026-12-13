@@ -9,6 +9,7 @@ and the Devices are not managed by git. Removing an entry later leaves the Robot
 Application OutOfSync (Prune=false): delete the object by hand in the same window as the removal PR.
 */ -}}
 {{- range .Values.platformRobots }}
+{{- $robot := . }}
 ---
 apiVersion: teknoir.org/v1alpha1
 kind: Robot
@@ -17,6 +18,27 @@ metadata:
   namespace: {{ required "platformRobots[].namespace is required" .namespace }}
   annotations:
     {{- $ann := dict "argocd.argoproj.io/sync-options" "Prune=false,Delete=false" "teknoir.org/managed-by" "gitops" }}
+    {{- if and .annotations (hasKey .annotations "teknoir.org/user-labels") }}{{ fail "platformRobots[].annotations must not set teknoir.org/user-labels directly; use platformRobots[].userLabels" }}{{ end }}
+    {{- with .userLabels }}
+      {{- if not (kindIs "slice" .) }}{{ fail "platformRobots[].userLabels must be a list of label keys" }}{{ end }}
+      {{- $seen := dict }}
+      {{- $keys := list }}
+      {{- range $k := . }}
+        {{- if not (kindIs "string" $k) }}{{ fail (printf "platformRobots[].userLabels key %v must be a string (quote it)" $k) }}{{ end }}
+        {{- $ks := $k }}
+        {{- if not (regexMatch "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$" $ks) }}{{ fail (printf "platformRobots[].userLabels key %q is not a valid Kubernetes label key" $ks) }}{{ end }}
+        {{- $parts := splitList "/" $ks }}
+        {{- $namePart := last $parts }}
+        {{- if gt (len $namePart) 63 }}{{ fail (printf "platformRobots[].userLabels key %q name segment exceeds 63 characters" $ks) }}{{ end }}
+        {{- if and (eq (len $parts) 2) (gt (len (first $parts)) 253) }}{{ fail (printf "platformRobots[].userLabels key %q prefix exceeds 253 characters" $ks) }}{{ end }}
+        {{- if or (and (eq (len $parts) 2) (regexMatch "(^|\\.)(teknoir\\.org|kubernetes\\.io|k8s\\.io)$" (first $parts))) (eq $ks "hardware") (eq $ks "teknoir") }}{{ fail (printf "platformRobots[].userLabels key %q is reserved for the platform" $ks) }}{{ end }}
+        {{- if and $robot.labels (hasKey $robot.labels $ks) }}{{ fail (printf "platformRobots[].userLabels key %q is also set in labels: ArgoCD would revert UI edits" $ks) }}{{ end }}
+        {{- if hasKey $seen $ks }}{{ fail (printf "platformRobots[].userLabels contains duplicate key %q" $ks) }}{{ end }}
+        {{- $_ := set $seen $ks true }}
+        {{- $keys = append $keys $ks }}
+      {{- end }}
+      {{- $_ := set $ann "teknoir.org/user-labels" (join "," $keys) }}
+    {{- end }}
     {{- if .annotations }}{{ $ann = mergeOverwrite (deepCopy .annotations) $ann }}{{ end }}
     {{- toYaml $ann | nindent 4 }}
   {{- with .labels }}
