@@ -26,6 +26,11 @@ spec:
         # The former preview host redirects here since the UI cut-over.
         - name: config.redirectHosts[0]
           value: next.teknoir.cloud
+{{- if and (kindIs "map" .Values.webPush) (kindIs "bool" .Values.webPush.enabled) .Values.webPush.enabled }}
+        # Dependency-free W3C Web Push notifications (plans/webpush/design.md, staging only).
+        - name: webPush.enabled
+          value: "true"
+{{- end }}
 {{- if include "app-of-apps.ztnaEnabled" . }}
         # The ZTNA switch (app-of-apps values ztna.enabled), turns the WireGuard UI on (teknoir.ztna.enabled).
         - name: ztna.enabled
