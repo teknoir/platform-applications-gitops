@@ -471,3 +471,106 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "platformRobots\\[\\]\\.spec is required"
+
+  - it: renders userLabels as the teknoir.org/user-labels annotation
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [demo, role]
+          labels: {site: karlstad}
+          spec: {type: rt}
+    documentSelector: {path: metadata.name, value: r1}
+    asserts:
+      - equal:
+          path: metadata.annotations["teknoir.org/user-labels"]
+          value: "demo,role"
+      - equal:
+          path: metadata.annotations["teknoir.org/managed-by"]
+          value: gitops
+      - equal:
+          path: metadata.labels
+          value: {site: karlstad}
+
+  - it: omits teknoir.org/user-labels when userLabels is empty or unset
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: []
+          spec: {type: rt}
+    documentSelector: {path: metadata.name, value: r1}
+    asserts:
+      - notExists:
+          path: metadata.annotations["teknoir.org/user-labels"]
+
+  - it: fails when userLabels overlaps labels (ArgoCD would revert UI edits)
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [demo]
+          labels: {demo: humanoid}
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "also set in labels"
+
+  - it: fails when userLabels includes a reserved platform key
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [teknoir.org/hw-class]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "reserved for the platform"
+
+  - it: fails when userLabels includes an invalid Kubernetes label key
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: ["bad key!"]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "not a valid Kubernetes label key"
+
+  - it: fails when userLabels contains duplicate keys
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [demo, demo]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "duplicate key"
+
+  - it: fails when annotations sets teknoir.org/user-labels directly
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          annotations:
+            teknoir.org/user-labels: demo
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "use platformRobots\\[\\]\\.userLabels"
