@@ -13,11 +13,11 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the six default DAS documents, without the retired demo-test and mock-vision (G10)
+  - it: keeps the seven default DAS documents, including demo-humanoid and without the retired demo-test and mock-vision
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 6}
+      - hasDocuments: {count: 7}
       - notMatchRegex: {path: metadata.name, pattern: '^(demo-test|mock-vision)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
@@ -147,7 +147,7 @@ tests:
           value:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: gives vision-station the vision capability at the layered-layout commit D (G6)
+  - it: gives vision-station types/vision then types/ros-demo at N1 (A4)
     templates:
       - templates/platform-robot-types.yaml
     documentSelector: {path: metadata.name, value: vision-station}
@@ -155,7 +155,21 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
+            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+            - {path: types/ros-demo, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+
+  - it: renders demo-humanoid for demo=humanoid on NVIDIA RTX stations at N1 (A4)
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: demo-humanoid}
+    asserts:
+      - notExists: {path: spec.priority}
+      - equal: {path: spec.selector, value: {matchLabels: {demo: humanoid, teknoir.org/hw-class: nvidia-rtx}}}
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Demo: Isaac Sim humanoid"}
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
 
   - it: renders ring-dev on the robots labelled ring=dev, without node_role or priority (G6)
     templates:
@@ -169,12 +183,14 @@ tests:
           value:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: puts vision-station-01 in the development ring (G6)
+  - it: puts vision-station-01 in the development ring and delegates the demo label (A4)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'metadata.labels.ring', value: dev}
+      - notExists: {path: 'metadata.labels.demo'}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: demo}
 
   - it: puts mobile-01 in the development ring (G3)
     templates:
