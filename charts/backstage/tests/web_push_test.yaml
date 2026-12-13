@@ -78,6 +78,15 @@ tests:
           path: data["app-config.prod-env.yaml"]
           pattern: '\n  webPush:\n    enabled: true\n    subject: "mailto:ops@teknoir\.ai"\n'
         template: templates/configmap-app-config.yaml
+  - it: trims leading and trailing whitespace on a valid subject
+    set:
+      webPush.enabled: true
+      webPush.subject: "  mailto:ops@teknoir.ai  "
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '\n  webPush:\n    enabled: true\n    subject: "mailto:ops@teknoir\.ai"\n'
+        template: templates/configmap-app-config.yaml
 ---
 suite: backstage Web Push validation (webPush)
 templates:
@@ -89,6 +98,30 @@ tests:
     set:
       webPush.enabled: true
       webPush.subject: "http://teknoir.cloud"
+    asserts:
+      - failedTemplate:
+          errorPattern: "webPush\\.subject must be an https:// URL or mailto: address"
+
+  - it: rejects an empty-host https subject
+    set:
+      webPush.enabled: true
+      webPush.subject: "https:///"
+    asserts:
+      - failedTemplate:
+          errorPattern: "webPush\\.subject must be an https:// URL or mailto: address"
+
+  - it: rejects userinfo credentials in an https subject
+    set:
+      webPush.enabled: true
+      webPush.subject: "https://user:pass@teknoir.cloud"
+    asserts:
+      - failedTemplate:
+          errorPattern: "webPush\\.subject must be an https:// URL or mailto: address"
+
+  - it: rejects Backstage env interpolation in subject
+    set:
+      webPush.enabled: true
+      webPush.subject: "https://teknoir.cloud/${SECRET}"
     asserts:
       - failedTemplate:
           errorPattern: "webPush\\.subject must be an https:// URL or mailto: address"
@@ -105,6 +138,23 @@ tests:
     set:
       webPush.enabled: true
       webPush.subject: "mailto:ops"
+    asserts:
+      - failedTemplate:
+          errorPattern: "webPush\\.subject must be an https:// URL or mailto: address"
+
+  - it: rejects a non-string subject with a clear message
+    set:
+      webPush.enabled: false
+      webPush.subject: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: "webPush\\.subject must be a string"
+
+  - it: rejects empty default host when both config.host and config.domain are empty
+    set:
+      config.host: ""
+      config.domain: ""
+      webPush.enabled: true
     asserts:
       - failedTemplate:
           errorPattern: "webPush\\.subject must be an https:// URL or mailto: address"
