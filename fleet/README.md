@@ -50,3 +50,18 @@ label (`teknoir.org/hw-class: <class>`).
    (`charts/device-controller/values.yaml`).
 
 `scripts/check-pins.py` checks the pointers: one class per file, named after the file, and a 40-hex commit.
+
+## Demo fleets and delegated labels (`userLabels`)
+
+Feature/demo fleets (such as `demo-humanoid` and `demo-kitti` in `charts/device-controller/values.yaml`) select on a non-reserved label key (`demo`), optionally combined with a hardware precondition (`teknoir.org/hw-class: nvidia-rtx`). They are not tied to a `fleet/<class>.yaml` pointer; each pins its `teknoir-demo-gitops` revision directly on its `platformDeviceApplicationSets` entry.
+
+Because staging `platformRobots` are GitOps-managed (`teknoir.org/managed-by: gitops`), the fleet API refuses UI edits by default. To allow people to switch a robot between fleets from Backstage (or `tnctl api PATCH`) without fighting ArgoCD, declare `userLabels` on that robot in `charts/device-controller/values.yaml`:
+
+```yaml
+platformRobots:
+  - name: vision-station-01
+    userLabels: [demo]
+    labels: {teknoir.org/hw-class: nvidia-rtx, site: karlstad, ring: dev}
+```
+
+`templates/platform-robots.yaml` renders `teknoir.org/user-labels: demo` and fails template rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved key/prefix (`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Leave delegated keys out of git `.labels` so ArgoCD's client-side apply preserves the cluster value across syncs and releases.
