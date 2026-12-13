@@ -574,3 +574,55 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "use platformRobots\\[\\]\\.userLabels"
+
+  - it: fails when userLabels is a map instead of a list
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: {demo: x}
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be a list of label keys"
+
+  - it: fails when userLabels contains a non-string item
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [true]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be a string"
+
+  - it: fails when userLabels includes a subdomain under kubernetes.io or teknoir.org
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [node-role.kubernetes.io/vision]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "reserved for the platform"
+
+  - it: fails when userLabels key name segment exceeds 63 characters
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "exceeds 63 characters"
