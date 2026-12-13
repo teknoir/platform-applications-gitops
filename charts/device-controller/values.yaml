@@ -324,6 +324,20 @@ platformDeviceApplicationSets:
         ring: dev
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
+  # Demo fleets (plans/kitti-rosbag-fleet-switching.md): switchable examples on vision-station robots via the
+  # delegated label key `demo` (never set in git on the Robot). Each fleet contains only overlays on types/ros-demo
+  # and types/vision; no priority is set because gpu-nvidia overlays different keys.
+  - name: demo-humanoid
+    namespace: teknoir-demo
+    annotations:
+      teknoir.org/display-name: "Demo: Isaac Sim humanoid"
+      teknoir.org/description: "The NVIROS humanoid patrol in Isaac Sim as the camera source (label demo=humanoid; needs an RTX GPU)"
+    selector:
+      matchLabels:
+        demo: humanoid
+        teknoir.org/hw-class: nvidia-rtx
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -416,11 +430,16 @@ platformRobotTypes:
   - name: vision-station
     namespace: teknoir-demo
     spec:
-      # The vision capability (teknoir-demo-gitops types/vision); gpu-nvidia adds the x86 images and limits.
+      # The vision capability (types/vision), then the shared ROS demo base (types/ros-demo: ros 0.1.0 with discovery
+      # server, tools pod, identity env, plus the shared NVR camera pipeline template). gpu-nvidia adds x86 images/limits;
+      # a demo=* fleet adds the demo's ROS nodes and cameras.
       applications:
         - path: types/vision
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
+          revision: f86552440e9457f519aec99dbceae11b76dad5ac
+        - path: types/ros-demo
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+          revision: f86552440e9457f519aec99dbceae11b76dad5ac
       capabilities:
         - vision
         - nvr
@@ -504,6 +523,9 @@ platformRobots:
       type: sensor-unit
   - name: vision-station-01
     namespace: teknoir-demo
+    # Delegated to people / the fleet API (teknoir.org/user-labels); never set in labels below.
+    userLabels:
+      - demo
     labels:
       teknoir.org/hw-class: nvidia-rtx
       site: karlstad
