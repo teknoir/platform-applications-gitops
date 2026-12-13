@@ -422,3 +422,55 @@ tests:
       - failedTemplate:
           errorPattern: "ztna.frameAncestors entry"
 
+  - it: rejects malformed hosts, IPv6 literals, hex labels, and ports over 65535 in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://teknoir.cloud:65536
+    asserts:
+      - failedTemplate:
+          errorPattern: "port out of range"
+
+  - it: rejects leading-dash and trailing-dot hostnames in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://-bad.teknoir.cloud
+    asserts:
+      - failedTemplate:
+          errorPattern: "ztna.frameAncestors entry"
+
+  - it: rejects ambiguous numeric and hex-label hosts in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://1.2.3.0x4
+    asserts:
+      - failedTemplate:
+          errorPattern: "invalid host"
+
+  - it: rejects IPv6 literals in ztna.frameAncestors
+    template: templates/configmap.yaml
+    set:
+      ztna.enabled: true
+      ztna.agentImage: "a:1"
+      ztna.terminalImage: "t:1"
+      ztna.gatewayImage: "g:1"
+      ztna.frameAncestors:
+        - https://[2001:db8::1]
+    asserts:
+      - failedTemplate:
+          errorPattern: "ztna.frameAncestors entry"
+

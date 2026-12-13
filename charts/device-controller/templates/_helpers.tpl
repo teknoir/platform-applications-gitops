@@ -200,9 +200,27 @@ place: fail instead, because an enabled ZTNA without the gateway would silently 
 {{- if not $z.gatewayImage }}{{- fail "ztna.gatewayImage is required when ztna.enabled (the wg-gateway image, '<tag>@sha256:<digest>'; pinned in pins/wg-tunnel.yaml)" -}}{{- end -}}
 {{- $_ := set $c "gatewayImage" $z.gatewayImage -}}
 {{- if $z.frameAncestors -}}
+{{- $hostRE := "^https://([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)(:([1-9][0-9]{0,4}))?$" -}}
+{{- $ipv4RE := "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$" -}}
 {{- range $fa := $z.frameAncestors -}}
-{{- if not (regexMatch "^https://(\\[[0-9A-Fa-f:]+\\]|[A-Za-z0-9.-]+)(:[1-9][0-9]{0,4})?$" $fa) -}}
+{{- if not (regexMatch $hostRE $fa) -}}
 {{- fail (printf "ztna.frameAncestors entry %q must be an exact https://host[:port] origin" $fa) -}}
+{{- end -}}
+{{- $hp := trimPrefix "https://" $fa -}}
+{{- $parts := splitList ":" $hp -}}
+{{- $host := index $parts 0 -}}
+{{- if gt (len $parts) 1 -}}
+{{- $port := atoi (index $parts 1) -}}
+{{- if or (lt $port 1) (gt $port 65535) -}}
+{{- fail (printf "ztna.frameAncestors entry %q has port out of range (1-65535)" $fa) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (regexMatch $ipv4RE $host) -}}
+{{- $labels := splitList "." $host -}}
+{{- $last := index $labels (sub (len $labels) 1) -}}
+{{- if or (gt (len $host) 253) (regexMatch "^[0-9]+$" $last) (regexMatch "^0[xX][0-9A-Fa-f]+$" $last) -}}
+{{- fail (printf "ztna.frameAncestors entry %q has an invalid host" $fa) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- $_ := set $c "frameAncestors" $z.frameAncestors -}}
