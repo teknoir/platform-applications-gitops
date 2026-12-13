@@ -338,6 +338,16 @@ platformDeviceApplicationSets:
         teknoir.org/hw-class: nvidia-rtx
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+  - name: demo-kitti
+    namespace: teknoir-demo
+    annotations:
+      teknoir.org/display-name: "Demo: KITTI rosbag replay"
+      teknoir.org/description: "A KITTI drive replayed as ROS 2 topics, its stereo cameras as one detected video (label demo=kitti)"
+    selector:
+      matchLabels:
+        demo: kitti
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
