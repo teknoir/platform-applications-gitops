@@ -50,6 +50,13 @@ creator's rights; both it and routines stay off until a release turns them on
 fleet problem opens on a robot the bot can see; they need routines and stay off until a release turns them on
 (Stage 4a, `plans/teknoirbot/routine-alert-triggers`).
 
+## Web Push flag (off)
+
+`webPush.enabled` (default `false`) enables dependency-free W3C Web Push (VAPID + RFC 8291 from `backstage-api`,
+`plans/webpush/design.md`). Only the boolean `true` enables it, rendering `teknoir.webPush.enabled`,
+`teknoir.webPush.subject` (default `https://<host>`, or explicit `https://` / `mailto:` URI), and the frontend
+env `APP_CONFIG_teknoir_webPush_enabled`. Production and airgapped installs stay off by default.
+
 ## Remaining risks (accepted)
 
 - **Devstudios and Notebooks run any image privileged.** The teamspace role lets the service account create and patch

@@ -187,6 +187,22 @@ data:
       ztna:
         enabled: true
 {{- end }}
+{{- /* Dependency-free W3C Web Push (plans/webpush/design.md): only the boolean true enables it; a non-bool
+       stays off. Validate subject at render time whenever set so bad values fail here, not at startup. */}}
+{{- $webPush := .Values.webPush | default dict }}
+{{- $webPushOn := and (kindIs "bool" $webPush.enabled) $webPush.enabled }}
+{{- $webPushSubjectRaw := $webPush.subject | default "" | trim }}
+{{- if $webPushSubjectRaw }}
+{{- if not (or (regexMatch "^https://[^[:cntrl:][:space:]]+$" $webPushSubjectRaw) (regexMatch "^mailto:[^[:cntrl:][:space:]@]+@[^[:cntrl:][:space:]@]+$" $webPushSubjectRaw)) }}
+{{- fail (printf "webPush.subject must be an https:// URL or mailto: address with no whitespace, not %q" $webPush.subject) }}
+{{- end }}
+{{- end }}
+{{- if $webPushOn }}
+      # Dependency-free W3C Web Push (plans/webpush/design.md): VAPID + RFC 8291 from backstage-api.
+      webPush:
+        enabled: true
+        subject: {{ ($webPushSubjectRaw | default (printf "https://%s" (.Values.config.host | default .Values.config.domain))) | quote }}
+{{- end }}
 
 {{- with (.Values.catalog).orphanStrategy }}
     catalog:
