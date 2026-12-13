@@ -13,11 +13,11 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the seven default DAS documents, including demo-humanoid and without the retired demo-test and mock-vision
+  - it: keeps the eight default DAS documents, including demo-humanoid and demo-kitti and without the retired demo-test and mock-vision
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 7}
+      - hasDocuments: {count: 8}
       - notMatchRegex: {path: metadata.name, pattern: '^(demo-test|mock-vision)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
@@ -170,6 +170,19 @@ tests:
           path: spec.applications
           value:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+
+  - it: renders demo-kitti for demo=kitti at N2 (B6)
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: demo-kitti}
+    asserts:
+      - notExists: {path: spec.priority}
+      - equal: {path: spec.selector, value: {matchLabels: {demo: kitti}}}
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Demo: KITTI rosbag replay"}
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
 
   - it: renders ring-dev on the robots labelled ring=dev, without node_role or priority (G6)
     templates:
