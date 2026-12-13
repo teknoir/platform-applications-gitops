@@ -184,6 +184,13 @@ fleet:
     host: harbor.teknoir.cloud
     secret: {namespace: teknoir-system, name: harbor-teamspace-pull}
 
+# Dependency-free W3C Web Push notifications (plans/webpush/design.md). Off by default so production and
+# airgapped installs stay unaffected; only the boolean true enables it. subject is the VAPID contact URI
+# (https://... or mailto:...); empty defaults to https://<host>.
+webPush:
+  enabled: false
+  subject: ""
+
 # Catalog behaviour (app-config catalog.*). orphanStrategy delete removes entities that nothing emits any
 # more, e.g. the mock robots (examples/robots) after their location was removed (2026-10-16). Empty = the
 # Backstage default (keep).

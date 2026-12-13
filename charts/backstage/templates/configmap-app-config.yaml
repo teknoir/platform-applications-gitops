@@ -187,6 +187,33 @@ data:
       ztna:
         enabled: true
 {{- end }}
+{{- /* Dependency-free W3C Web Push (plans/webpush/design.md): only the boolean true enables it; a non-bool
+       stays off. Validate subject at render time whenever set (and on the final value when enabled) so bad values
+       fail here, not at startup. */}}
+{{- $webPush := .Values.webPush | default dict }}
+{{- $webPushOn := and (kindIs "bool" $webPush.enabled) $webPush.enabled }}
+{{- $webPushSubject := "" }}
+{{- if and (hasKey $webPush "subject") (ne $webPush.subject nil) }}
+{{- if not (kindIs "string" $webPush.subject) }}
+{{- fail (printf "webPush.subject must be a string (https:// URL or mailto: address), not %T" $webPush.subject) }}
+{{- end }}
+{{- $webPushSubject = trim $webPush.subject }}
+{{- end }}
+{{- $webPushFinalSubject := $webPushSubject }}
+{{- if and $webPushOn (not $webPushFinalSubject) }}
+{{- $webPushFinalSubject = printf "https://%s" (.Values.config.host | default .Values.config.domain) }}
+{{- end }}
+{{- if $webPushFinalSubject }}
+{{- if not (or (regexMatch "^https://[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?(:[0-9]{1,5})?(/[^$[:cntrl:][:space:]\\p{Z}\\p{C}]*)?$" $webPushFinalSubject) (regexMatch "^mailto:[^@?#\"$<>[:cntrl:][:space:]\\p{Z}\\p{C}]+@[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?$" $webPushFinalSubject)) }}
+{{- fail (printf "webPush.subject must be an https:// URL or mailto: address with no credentials, variables, or whitespace, not %q" $webPushFinalSubject) }}
+{{- end }}
+{{- end }}
+{{- if $webPushOn }}
+      # Dependency-free W3C Web Push (plans/webpush/design.md): VAPID + RFC 8291 from backstage-api.
+      webPush:
+        enabled: true
+        subject: {{ $webPushFinalSubject | quote }}
+{{- end }}
 
 {{- with (.Values.catalog).orphanStrategy }}
     catalog:

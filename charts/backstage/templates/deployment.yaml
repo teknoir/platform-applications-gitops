@@ -49,6 +49,10 @@ spec:
             - name: APP_CONFIG_teknoir_ztna_enabled
               value: "true"
             {{- end }}
+            {{- if and (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled }}
+            - name: APP_CONFIG_teknoir_webPush_enabled
+              value: "true"
+            {{- end }}
             {{- if (.Values.fleet).classicUrl }}
             - name: APP_CONFIG_teknoir_fleet_classicUrl
               value: {{ .Values.fleet.classicUrl | quote }}
