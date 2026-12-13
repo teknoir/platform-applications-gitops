@@ -110,3 +110,28 @@ tests:
     set: {project: teknoir-cloud, ztna.enabled: true, teknoirbot: {enabled: true, agent: {enabled: true}, council: {enabled: true, deviceAccess: {enabled: "true"}}}}
     asserts:
       - notContains: {path: spec.source.helm.parameters, content: {name: teknoirBots.council.deviceAccess.enabled, value: "true"}}
+
+  - it: passes webPush.enabled with the default (staging) values
+    set: {project: teknoir-cloud}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: webPush.enabled, value: "true"}}
+
+  - it: does not pass webPush.enabled when webPush.enabled is false
+    set: {project: teknoir-cloud, webPush: {enabled: false}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: webPush.enabled, value: "true"}}
+
+  - it: does not pass webPush.enabled when webPush.enabled is the string "true"
+    set: {project: teknoir-cloud, webPush: {enabled: "true"}}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: webPush.enabled, value: "true"}}
+
+  - it: does not fail or pass webPush.enabled when webPush is null
+    set: {project: teknoir-cloud, webPush: null}
+    asserts:
+      - notContains: {path: spec.source.helm.parameters, content: {name: webPush.enabled, value: "true"}}
+
+  - it: renders no helm parameters on airgapped (teknoir-local) even with webPush enabled
+    set: {project: teknoir-local, webPush: {enabled: true}}
+    asserts:
+      - notExists: {path: spec.source.helm}

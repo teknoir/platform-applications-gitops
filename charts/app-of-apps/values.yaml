@@ -53,6 +53,13 @@ teknoirbot:
     deviceAccess:
       enabled: true
 
+# Dependency-free W3C Web Push notifications (plans/webpush/design.md, charts/backstage webPush.enabled).
+# Staging only (teknoir-cloud allowlist in templates/backstage.yaml): a cherry-pick onto teknoir-online
+# (production) or teknoir-local (airgapped) renders nothing there. Only boolean true enables it.
+# Rollback is a revert of the PR enabling it.
+webPush:
+  enabled: true
+
 # ZTNA: WireGuard over STUNner as an alternative to the SSH reverse tunnels (plan:
 # plans/wireguard-ztna-tunnel.md). One switch for the whole feature:
 #   - Applications gateway-api-crds, stunner and ztna (no sync waves: a failing
