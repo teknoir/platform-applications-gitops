@@ -199,6 +199,14 @@ ztna.enabled. The images are required: the controller refuses an enabled config 
 place: fail instead, because an enabled ZTNA without the gateway would silently leave web services without a URL. */ -}}
 {{- if not $z.gatewayImage }}{{- fail "ztna.gatewayImage is required when ztna.enabled (the wg-gateway image, '<tag>@sha256:<digest>'; pinned in pins/wg-tunnel.yaml)" -}}{{- end -}}
 {{- $_ := set $c "gatewayImage" $z.gatewayImage -}}
+{{- if $z.frameAncestors -}}
+{{- range $fa := $z.frameAncestors -}}
+{{- if not (regexMatch "^https://(\\[[0-9A-Fa-f:]+\\]|[A-Za-z0-9.-]+)(:[1-9][0-9]{0,4})?$" $fa) -}}
+{{- fail (printf "ztna.frameAncestors entry %q must be an exact https://host[:port] origin" $fa) -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $c "frameAncestors" $z.frameAncestors -}}
+{{- end -}}
 {{- if $z.terminalRunAsUser }}{{- $_ := set $c "terminalRunAsUser" (int64 $z.terminalRunAsUser) -}}{{- end -}}
 {{- /* Tunneling on by default (device-controller wg-default-on, plans/ssh-tunnel-removal.md): only
 emitted when set, so an older controller image never sees the keys. */ -}}

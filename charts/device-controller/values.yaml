@@ -209,6 +209,10 @@ ztna:
   # leave web services without a URL).
   # pinned in pins/wg-tunnel.yaml (Kargo stage pin-wg-tunnel)
   gatewayImage: ""
+  # Exact https://host[:port] origins passed to wg-gateway via FRAME_ANCESTORS (additive CSP
+  # frame-ancestors alongside 'self'; W2-D). Empty leaves gateways at 'self' only.
+  frameAncestors:
+    - https://teknoir.cloud
   # Device ports a client may reach.
   allowedPorts: [22]
   # How long the enrollment window stays open after enabling WireGuard or resetting enrollment.
