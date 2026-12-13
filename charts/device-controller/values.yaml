@@ -331,7 +331,7 @@ platformDeviceApplicationSets:
     namespace: teknoir-demo
     annotations:
       teknoir.org/display-name: "Demo: Isaac Sim humanoid"
-      teknoir.org/description: "Isaac Sim humanoid patrol simulation, cameras and telemetry (label demo=humanoid on an NVIDIA RTX station)"
+      teknoir.org/description: "The NVIROS humanoid patrol in Isaac Sim as the camera source (label demo=humanoid; needs an RTX GPU)"
     selector:
       matchLabels:
         demo: humanoid
