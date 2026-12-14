@@ -180,6 +180,10 @@ desktop:
     buildkitImage: "moby/buildkit:v0.25.1@sha256:79cc6476ab1a3371c9afd8b44e7c55610057c43e18d9b39b68e2b0c2475cc1b6"  # moby/buildkit, rootful buildkitd for the bot's image builds
     registryImage: "registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"  # registry, the bot computer's own registry its builds push to
     councilMemoryLimit: ""  # optional; the controller's default is 2Gi (at least 1Gi): the council pod's memory limit
+    # Shared-desktop mode (plans/teknoirbot/shared-desktop-design.md, SD-9b): run desktop and council in one
+    # shared-workstation pod (desktop as uid 1000 with desk agent, council as uid 1001 with bot key + loopback relay).
+    # Rollback: set false to restore two-pod mode (PVCs kept).
+    shared: true
 
 # TeknoirBot API (charts/istio teknoirbotApi): virtual devices may reach tb-api.<domain>:8085 on the public gateway pods
 # (vdev-egress-gateway). Passed by charts/app-of-apps (teknoirbot.agent.enabled).

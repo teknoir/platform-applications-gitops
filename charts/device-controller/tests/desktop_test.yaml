@@ -98,7 +98,36 @@ tests:
     asserts:
       - equal:
           path: data.DESKTOP
-          value: '{"agent":{"buildkitImage":"buildkit:v1@sha256:5555555555555555555555555555555555555555555555555555555555555555","image":"agent:v1@sha256:4444444444444444444444444444444444444444444444444444444444444444","registryImage":"registry:v1@sha256:6666666666666666666666666666666666666666666666666666666666666666"},"enabled":true,"hostGroupID":64080,"image":"img:v1@sha256:3333333333333333333333333333333333333333333333333333333333333333"}'
+          value: '{"agent":{"buildkitImage":"buildkit:v1@sha256:5555555555555555555555555555555555555555555555555555555555555555","image":"agent:v1@sha256:4444444444444444444444444444444444444444444444444444444444444444","registryImage":"registry:v1@sha256:6666666666666666666666666666666666666666666666666666666666666666","shared":true},"enabled":true,"hostGroupID":64080,"image":"img:v1@sha256:3333333333333333333333333333333333333333333333333333333333333333"}'
+
+  - it: omits shared when desktop.agent.shared is false (two-pod rollback)
+    set:
+      desktop.enabled: true
+      desktop.image: "img:v1@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      desktop.agent.image: "agent:v1@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+      desktop.agent.buildkitImage: "buildkit:v1@sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      desktop.agent.registryImage: "registry:v1@sha256:6666666666666666666666666666666666666666666666666666666666666666"
+      desktop.agent.shared: false
+      teknoirbotApi.enabled: true
+      ztna.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data.DESKTOP
+          pattern: '"shared"'
+
+  - it: fails when desktop.agent.shared is not a boolean
+    set:
+      desktop.enabled: true
+      desktop.image: "img:v1@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      desktop.agent.image: "agent:v1@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+      desktop.agent.buildkitImage: "buildkit:v1@sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      desktop.agent.registryImage: "registry:v1@sha256:6666666666666666666666666666666666666666666666666666666666666666"
+      desktop.agent.shared: "false"
+      teknoirbotApi.enabled: true
+      ztna.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "desktop.agent.shared must be a boolean"
 
   - it: passes the council's memory limit when set
     set:
