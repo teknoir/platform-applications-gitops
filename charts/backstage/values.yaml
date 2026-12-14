@@ -92,11 +92,12 @@ virtualDevices:
   presets:
     - {name: small, label: Small, cpu: "2", memory: 4Gi, disk: 20Gi}
     - {name: medium, label: Medium, cpu: "4", memory: 8Gi, disk: 40Gi}
+    - {name: large, label: Large, cpu: "8", memory: 16Gi, disk: 80Gi}
   custom:
     enabled: true
-    cpu: {min: 2, max: 4}
-    memoryGi: {min: 4, max: 8}
-    diskGi: {min: 20, max: 40}
+    cpu: {min: 2, max: 8}
+    memoryGi: {min: 4, max: 16}
+    diskGi: {min: 20, max: 80}
 
 # TeknoirBots (the Bots page and the device Desktop tab in nextgen). Read by the backend (app-config
 # teknoir.teknoirBots.enabled) and the frontend (APP_CONFIG_teknoir_teknoirBots_enabled). Turn on together with
