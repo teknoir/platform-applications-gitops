@@ -119,6 +119,8 @@ teknoirBots:
       defaultModel: claude-sonnet-5-5
       # An exact allowlist (modelPrefixes is its deprecated alias in the backend).
       models: [claude-sonnet-5-5, claude-haiku-5-5]
+      # Server-defined tool types the bot model proxy forwards (shared desktop vision, SD-9a).
+      serverTools: [computer_toolset_20260801]
   # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md): app-config
   # teknoir.teknoirBots.council.{enabled,retentionDays} (backend) and the frontend env
   # APP_CONFIG_teknoir_teknoirBots_council_enabled. Rendered only when teknoirBots.enabled, teknoirBots.agent.enabled
