@@ -260,6 +260,14 @@ required too; councilMemoryLimit is optional (the controller's default is 2Gi, a
 {{- if $a.councilMemoryLimit -}}
 {{- $_ := set $agent "councilMemoryLimit" $a.councilMemoryLimit -}}
 {{- end -}}
+{{- if and (hasKey $a "shared") (not (kindIs "invalid" $a.shared)) -}}
+{{- if not (kindIs "bool" $a.shared) -}}
+{{- fail (printf "desktop.agent.shared must be a boolean, got %T (%v)" $a.shared $a.shared) -}}
+{{- end -}}
+{{- if $a.shared -}}
+{{- $_ := set $agent "shared" true -}}
+{{- end -}}
+{{- end -}}
 {{- $_ := set $c "agent" $agent -}}
 {{- end -}}
 {{- toJson $c -}}
