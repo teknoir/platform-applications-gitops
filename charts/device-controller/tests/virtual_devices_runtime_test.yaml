@@ -132,7 +132,7 @@ tests:
             services.nodeports: "0"
             requests.nvidia.com/gpu: "0"
 
-  - it: sizes the limit range from maxPerDevice (4 vCPU, 8Gi, 40Gi)
+  - it: sizes the limit range from maxPerDevice (8 vCPU, 16Gi, 80Gi)
     documentSelector:
       path: kind
       value: LimitRange
@@ -148,11 +148,11 @@ tests:
                 cpu: 50m
                 memory: 64Mi
               max:
-                cpu: "4"
-                memory: 9Gi
+                cpu: "8"
+                memory: 17Gi
             - type: PersistentVolumeClaim
               max:
-                storage: 45Gi
+                storage: 89Gi
 
   - it: rounds the quota up with integer math (3 devices, 3 vCPU, overcommit 2, 5Gi, 10Gi)
     set:

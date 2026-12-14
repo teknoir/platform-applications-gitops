@@ -107,7 +107,7 @@ virtualDevices:
   k3sVersion: v1.34.11+k3s1
   innerCIDRs: {cluster: 10.52.0.0/16, service: 10.53.0.0/16, dns: 10.53.0.10}
   cpuOvercommit: 2
-  maxPerDevice: {cpu: "4", memory: 8Gi, disk: 40Gi}
+  maxPerDevice: {cpu: "8", memory: 16Gi, disk: 80Gi}
   storageClassName: local-path
   priorityClassName: teknoir-virtual-device
   # The VMs run on the r415 node (label teknoir.org/virtual-devices=true, set on the node on

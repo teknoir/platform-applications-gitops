@@ -25,7 +25,16 @@ tests:
           pattern: "name: medium"
       - matchRegex:
           path: data["app-config.prod-env.yaml"]
-          pattern: "memoryGi:\\s+max: 8\\s+min: 4"
+          pattern: "name: large"
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "cpu:\\s+max: 8\\s+min: 2"
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "memoryGi:\\s+max: 16\\s+min: 4"
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "diskGi:\\s+max: 80\\s+min: 20"
 
   - it: sets the frontend env flag only when enabled
     template: templates/deployment.yaml
