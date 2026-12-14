@@ -14,10 +14,10 @@ hub:
     # and planned handover, the KEYCLOAK_AUDIENCE* (audience) check, zero-touch activation, revoke notice, k3s
     # Service discovery and the agent race fixes. Re-pin with scripts/pin-image wg-hub=sha-<commit>.
     # Previous pin: sha-37fe475@sha256:4a405ccced8b389e254d3f9965b0c2ea35ca1b0a77bb6c42c17b076b7b27f58b
-    tag: sha-222854d0@sha256:512f0e7deb3d1888212e934d62d55ba94a963e83b0447f7c624842915b7610db
+    tag: sha-f534663b@sha256:d65e245767d1a48554e9ca954131f3e1b5fe122179e8ae52490ce909fa60bbe6
 ztna:
   # REQUIRED once enabled (the render fails without them): the wg-agent image that the controller
   # injects into a device, and the per-device WireGuard web terminal image
   # (SSH_PROXY_MODE=wireguard). '<immutable tag>@sha256:<digest>'.
-  agentImage: ghcr.io/teknoir/wg-agent:sha-222854d0@sha256:ae99ddf92e79013ba41df4223385ddcd2e2fe4127d75ed1918fc69fcf29c1845
-  gatewayImage: ghcr.io/teknoir/wg-gateway:sha-222854d0@sha256:1653ee9a41e15c4d8f7fd970fc29db9e1d596b490a898ab52dd4145385512fcc
+  agentImage: ghcr.io/teknoir/wg-agent:sha-f534663b@sha256:23841530c3c375e0d6c909aa9170b93c860ae63f979e73018ce3baaa4d496346
+  gatewayImage: ghcr.io/teknoir/wg-gateway:sha-f534663b@sha256:b16837fe4a7dd38a6ae63d2508047d83ec9cee6de48779eeee632f4f1d471208
