@@ -30,4 +30,4 @@ image:
   # device-controller 441b9e9 (branch teknoirbot-council-items, descends from 12e08c2: the headless council Deployment
   # teknoir-desktop/teknoirbot-council on a bot's computer, read-only root, 3Gi ephemeral storage, council-work volume;
   # the bot's desktop is the plain desktop again; no CRD change). Previous pin: sha-12e08c2c@sha256:47a8ac4654a6b06f82d0bd023bf430cabe956636f000ed252fecebc5220ba1a4
-  tag: sha-e5b14af4@sha256:28ed9b2444dc930281673be6a6c3eb02e0b460348a171de7ed9362157e0bc76e
+  tag: sha-78548472@sha256:f1a9f51915a61919e0bf4137aeeeb11116eb9affb4549cb6a1db1bef4561ba1e
