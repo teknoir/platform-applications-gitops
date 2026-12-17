@@ -164,7 +164,7 @@ not return them, so the first thing the Lua `envoy_on_request` does (this filter
 `x-forwarded-user` from the request. ext_authz forwards only cookie, authorization and `x-forwarded-proto/-host/-uri` to oauth2-proxy,
 and then sets the real headers, so the login and bearer flows are unchanged.
 
-The vhosts and routes where the Lua is switched off (harbor, keycloak, wg, contoai) do not strip. None of them routes to a teamspace; a
+The vhosts and routes where the Lua is switched off (harbor, keycloak, wg, delegated, kaas) do not strip. None of them routes to a teamspace; a
 new vhost that does must keep the Lua on. The public gateway (`istio-ingressgateway-public`, MQTT) has no ext_authz and is never trusted.
 `tests/gateway` (`identity headers` group) sends forged headers through the real filters.
 

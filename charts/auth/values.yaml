@@ -126,13 +126,18 @@ istio:
     jwksIssuer: ""
     jwksUri: ""
   # Edge vhosts that must bypass this chart's oauth2-proxy ext_authz + Lua
-  # filters because their backend authenticates them. delegated.site is fronted by
-  # istio-system/contoai-gateway (charts/istio) and authenticated by the contoai
-  # cluster's own oauth2-proxy. Without this, r415 intercepts the request and
-  # redirects to https://teknoir.cloud/oauth2/start.
+  # filters because their backend authenticates them (or is public on purpose).
+  # Without this, r415 intercepts the request and redirects to
+  # https://teknoir.cloud/oauth2/start.
   bypassAuth:
-    - gateway: istio-system/contoai-gateway
+    # delegated.site is fronted by istio-system/delegated-gateway (charts/istio) and
+    # authenticated by the delegated cluster's own oauth2-proxy.
+    - gateway: istio-system/delegated-gateway
       vhost: delegated.site:443
+    # KaaS PoC demo app (charts/istio kaas.app.host): public on purpose, routed to
+    # stakater-anders. Its tenant API is TLS passthrough, so no HTTP filter sees it.
+    - gateway: istio-system/teknoir-gateway
+      vhost: kaas.teknoir.cloud:443
 
 httpbin:
   image:
