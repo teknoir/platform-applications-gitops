@@ -12,12 +12,12 @@ so every hostname must be demultiplexed on this cluster's ingress gateway.
 | --- | --- | --- | --- |
 | `teknoir.cloud`, `*.teknoir.cloud` | `teknoir-gateway` | r415 (`teknoir-cloud-wildcard-tls`) | in-cluster services |
 | `delegated.site`, `*.delegated.site`, `test.redbluecorner.se` | `delegated-gateway` | delegated ingress (passthrough) | `192.168.2.204:443` |
-| `kaas.teknoir.cloud` (KaaS PoC demo app) | `teknoir-gateway` | r415 (`teknoir-cloud-wildcard-tls`) | stakater-anders `192.168.2.19:80` (HTTP) |
-| `api.kaas.teknoir.cloud` (KaaS PoC tenant API) | `kaas-gateway` | Kamaji tenant API (passthrough) | stakater-anders `192.168.2.19:443` |
+| `app-kaas.teknoir.cloud` (KaaS PoC demo app) | `teknoir-gateway` | r415 (`teknoir-cloud-wildcard-tls`) | stakater-anders `192.168.2.19:80` (HTTP) |
+| `api-kaas.teknoir.cloud` (KaaS PoC tenant API) | `kaas-gateway` | Kamaji tenant API (passthrough) | stakater-anders `192.168.2.19:443` |
 
 All 443 servers share the `istio: ingressgateway` workload and Istio selects the
 server by SNI, so the `Gateway` resources coexist. An exact SNI
-(`api.kaas.teknoir.cloud`) wins over the `*.teknoir.cloud` wildcard, so the
+(`api-kaas.teknoir.cloud`) wins over the `*.teknoir.cloud` wildcard, so the
 tenant API reaches its backend untouched while every other `teknoir.cloud` name
 terminates here.
 
@@ -43,9 +43,9 @@ resources. A copied secret is left in place.
 
 `kaas.*` in `values.yaml` (`templates/kaas.yaml`). DNS (`*.teknoir.cloud`) and
 the certificate need nothing new. The demo app is public: `charts/auth`
-`istio.bypassAuth` turns the edge login off for `kaas.teknoir.cloud:443`. The
+`istio.bypassAuth` turns the edge login off for `app-kaas.teknoir.cloud:443`. The
 tenant API keeps its own CA and client-certificate auth; its serving
-certificate must list `api.kaas.teknoir.cloud` as a SAN, and an outside
-kubeconfig uses `server: https://api.kaas.teknoir.cloud`.
+certificate must list `api-kaas.teknoir.cloud` as a SAN, and an outside
+kubeconfig uses `server: https://api-kaas.teknoir.cloud`.
 
 Set `kaas.enabled: false` to drop the KaaS Gateway and routing resources.

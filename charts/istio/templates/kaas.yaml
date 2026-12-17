@@ -6,7 +6,7 @@
 # - app: terminated here by teknoir-gateway (its *.teknoir.cloud certificate covers the name),
 #   then plain HTTP to the backend.
 # - api: forwarded by SNI untouched, so kubectl's client certificate reaches the Kamaji tenant API.
-#   The exact SNI wins over teknoir-gateway's *.teknoir.cloud server on the same 443 listener.
+#   Its exact SNI wins over teknoir-gateway's *.teknoir.cloud server on the same 443 listener.
 apiVersion: networking.istio.io/v1beta1
 kind: Gateway
 metadata:

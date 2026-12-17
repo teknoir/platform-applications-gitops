@@ -109,13 +109,13 @@ delegated:
 kaas:
   enabled: true
   app:
-    host: kaas.teknoir.cloud
+    host: app-kaas.teknoir.cloud
     backend:
       host: kaas-app.internal
       address: 192.168.2.19
       port: 80
   api:
-    host: api.kaas.teknoir.cloud
+    host: api-kaas.teknoir.cloud
     backend:
       host: kaas-api.internal
       address: 192.168.2.19

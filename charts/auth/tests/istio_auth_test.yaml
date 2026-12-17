@@ -128,7 +128,7 @@ tests:
           value: {gateway: istio-system/delegated-gateway, vhost: {name: "delegated.site:443"}}
       - equal:
           path: spec.configPatches[9].match.routeConfiguration
-          value: {gateway: istio-system/teknoir-gateway, vhost: {name: "kaas.teknoir.cloud:443"}}
+          value: {gateway: istio-system/teknoir-gateway, vhost: {name: "app-kaas.teknoir.cloud:443"}}
       - equal:
           path: spec.configPatches[9].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
           value: true

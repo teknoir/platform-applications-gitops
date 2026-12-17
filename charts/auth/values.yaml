@@ -137,7 +137,7 @@ istio:
     # KaaS PoC demo app (charts/istio kaas.app.host): public on purpose, routed to
     # stakater-anders. Its tenant API is TLS passthrough, so no HTTP filter sees it.
     - gateway: istio-system/teknoir-gateway
-      vhost: kaas.teknoir.cloud:443
+      vhost: app-kaas.teknoir.cloud:443
 
 httpbin:
   image:
