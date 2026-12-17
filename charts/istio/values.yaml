@@ -101,22 +101,26 @@ delegated:
     insecureSkipVerify: false
 
 # KaaS PoC (Kamaji + Cluster Autoscaler) on stakater-anders, outside this mesh (templates/kaas.yaml).
-# Both names resolve through the *.teknoir.cloud DNS wildcard, so no DNS or certificate work is needed:
-# - app: <app.host> terminates here with the teknoir-cloud wildcard certificate (teknoir-gateway)
-#   and goes on as plain HTTP to app.backend; edge login is off for it (charts/auth istio.bypassAuth).
+# Every name resolves through the *.teknoir.cloud DNS wildcard, so no DNS or certificate work is needed:
+# - http: each host terminates here with the teknoir-cloud wildcard certificate (teknoir-gateway)
+#   and goes on as plain HTTP to <address>:<port>, which routes by Host header. Edge login is off
+#   for each (charts/auth istio.bypassAuth): the PoC signs its own users in (auth-kaas).
 # - api: <api.host> is forwarded by SNI (TLS passthrough) to the Kamaji tenant API, which keeps
 #   its own CA and client-certificate auth; its serving certificate must list api.host as a SAN.
 kaas:
   enabled: true
-  app:
-    host: app-kaas.teknoir.cloud
-    backend:
-      host: kaas-app.internal
-      address: 192.168.2.19
+  address: 192.168.2.19
+  http:
+    # name: VirtualService kaas-<name>.
+    - name: app
+      host: app-kaas.teknoir.cloud
       port: 80
+    - name: sco
+      host: sco-kaas.teknoir.cloud
+      port: 8080
+    - name: auth
+      host: auth-kaas.teknoir.cloud
+      port: 8080
   api:
     host: api-kaas.teknoir.cloud
-    backend:
-      host: kaas-api.internal
-      address: 192.168.2.19
-      port: 443
+    port: 443

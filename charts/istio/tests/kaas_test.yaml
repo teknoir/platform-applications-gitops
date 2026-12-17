@@ -1,4 +1,4 @@
-suite: istio KaaS PoC edge (app-kaas.<domain> terminated here, api-kaas.<domain> TLS passthrough)
+suite: istio KaaS PoC edge (HTTP hosts terminated here, api-kaas.<domain> TLS passthrough)
 templates:
   - templates/kaas.yaml
 tests:
@@ -8,6 +8,10 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+  - it: renders the Gateway, two ServiceEntries and one VirtualService per HTTP host plus the API
+    asserts:
+      - hasDocuments:
+          count: 7
   - it: serves only the tenant API as a TLS passthrough server
     documentIndex: 0
     asserts:
@@ -19,24 +23,32 @@ tests:
             - port: {number: 443, name: tls-kaas-api, protocol: TLS}
               hosts: ["api-kaas.teknoir.cloud"]
               tls: {mode: PASSTHROUGH}
-  - it: sends the app as plain HTTP to stakater-anders port 80
+  - it: declares each distinct HTTP port once on stakater-anders
     documentIndex: 1
     asserts:
+      - equal:
+          path: metadata.name
+          value: kaas-http-backend
       - equal:
           path: spec.endpoints
           value: [{address: "192.168.2.19"}]
       - equal:
           path: spec.ports
-          value: [{number: 80, name: http, protocol: HTTP}]
+          value:
+            - {number: 80, name: http-80, protocol: HTTP}
+            - {number: 8080, name: http-8080, protocol: HTTP}
   - it: forwards the tenant API untouched to stakater-anders port 443
     documentIndex: 2
     asserts:
       - equal:
           path: spec.ports
           value: [{number: 443, name: tls, protocol: TLS}]
-  - it: routes the app host on teknoir-gateway, so the wildcard certificate terminates it
+  - it: routes app-kaas to port 80 on teknoir-gateway, so the wildcard certificate terminates it
     documentIndex: 3
     asserts:
+      - equal:
+          path: metadata.name
+          value: kaas-app
       - equal:
           path: spec.hosts
           value: ["app-kaas.teknoir.cloud"]
@@ -45,9 +57,33 @@ tests:
           value: ["istio-system/teknoir-gateway"]
       - equal:
           path: spec.http[0].route[0].destination
-          value: {host: kaas-app.internal, port: {number: 80}}
-  - it: routes the API by SNI on kaas-gateway
+          value: {host: kaas-http.internal, port: {number: 80}}
+  - it: routes sco-kaas to port 8080
     documentIndex: 4
+    asserts:
+      - equal:
+          path: metadata.name
+          value: kaas-sco
+      - equal:
+          path: spec.hosts
+          value: ["sco-kaas.teknoir.cloud"]
+      - equal:
+          path: spec.http[0].route[0].destination
+          value: {host: kaas-http.internal, port: {number: 8080}}
+  - it: routes auth-kaas to port 8080
+    documentIndex: 5
+    asserts:
+      - equal:
+          path: metadata.name
+          value: kaas-auth
+      - equal:
+          path: spec.hosts
+          value: ["auth-kaas.teknoir.cloud"]
+      - equal:
+          path: spec.http[0].route[0].destination
+          value: {host: kaas-http.internal, port: {number: 8080}}
+  - it: routes the API by SNI on kaas-gateway
+    documentIndex: 6
     asserts:
       - equal:
           path: spec.gateways

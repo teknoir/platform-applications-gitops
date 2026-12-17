@@ -134,10 +134,15 @@ istio:
     # authenticated by the delegated cluster's own oauth2-proxy.
     - gateway: istio-system/delegated-gateway
       vhost: delegated.site:443
-    # KaaS PoC demo app (charts/istio kaas.app.host): public on purpose, routed to
-    # stakater-anders. Its tenant API is TLS passthrough, so no HTTP filter sees it.
+    # KaaS PoC (charts/istio kaas.http hosts), routed to stakater-anders: the demo app is
+    # public on purpose, sco and auth sign users in through the PoC's own auth-kaas. Its
+    # tenant API is TLS passthrough, so no HTTP filter sees it.
     - gateway: istio-system/teknoir-gateway
       vhost: app-kaas.teknoir.cloud:443
+    - gateway: istio-system/teknoir-gateway
+      vhost: sco-kaas.teknoir.cloud:443
+    - gateway: istio-system/teknoir-gateway
+      vhost: auth-kaas.teknoir.cloud:443
 
 httpbin:
   image:
