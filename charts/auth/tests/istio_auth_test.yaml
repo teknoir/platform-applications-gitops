@@ -135,6 +135,15 @@ tests:
       - equal:
           path: spec.configPatches[9].patch.value.typed_per_filter_config["envoy.filters.http.lua"].disabled
           value: true
+      - equal:
+          path: spec.configPatches[10].match.routeConfiguration
+          value: {gateway: istio-system/teknoir-gateway, vhost: {name: "sco-kaas.teknoir.cloud:443"}}
+      - equal:
+          path: spec.configPatches[11].match.routeConfiguration
+          value: {gateway: istio-system/teknoir-gateway, vhost: {name: "auth-kaas.teknoir.cloud:443"}}
+      - equal:
+          path: spec.configPatches[11].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
+          value: true
 
   - it: templates the cookie name and the shared host into the denial Lua
     documentIndex: 0
@@ -420,13 +429,13 @@ tests:
       kargo.enabled: true
     asserts:
       - equal:
-          path: spec.configPatches[10].match.routeConfiguration.vhost.name
+          path: spec.configPatches[12].match.routeConfiguration.vhost.name
           value: "kargo.teknoir.cloud:443"
       - equal:
-          path: spec.configPatches[10].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
+          path: spec.configPatches[12].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
           value: true
       - equal:
-          path: spec.configPatches[10].patch.value.typed_per_filter_config["envoy.filters.http.lua"].disabled
+          path: spec.configPatches[12].patch.value.typed_per_filter_config["envoy.filters.http.lua"].disabled
           value: true
   - it: has no kargo exemption without kargo.enabled
     documentIndex: 0

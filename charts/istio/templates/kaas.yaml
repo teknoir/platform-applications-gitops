@@ -1,10 +1,12 @@
 {{- if .Values.kaas.enabled -}}
-{{- $app := .Values.kaas.app -}}
+{{- $address := .Values.kaas.address -}}
 {{- $api := .Values.kaas.api -}}
+{{- $ports := dict -}}
+{{- range .Values.kaas.http }}{{- $_ := set $ports (toString .port) true -}}{{- end -}}
 ---
-# KaaS PoC on stakater-anders, outside this mesh (values.yaml kaas). Two names, two TLS modes:
-# - app: terminated here by teknoir-gateway (its *.teknoir.cloud certificate covers the name),
-#   then plain HTTP to the backend.
+# KaaS PoC on stakater-anders, outside this mesh (values.yaml kaas). Two TLS modes:
+# - http: terminated here by teknoir-gateway (its *.teknoir.cloud certificate covers every name),
+#   then plain HTTP to the backend, which routes by Host header (Istio preserves it).
 # - api: forwarded by SNI untouched, so kubectl's client certificate reaches the Kamaji tenant API.
 #   Its exact SNI wins over teknoir-gateway's *.teknoir.cloud server on the same 443 listener.
 apiVersion: networking.istio.io/v1beta1
@@ -28,19 +30,21 @@ spec:
 apiVersion: networking.istio.io/v1beta1
 kind: ServiceEntry
 metadata:
-  name: kaas-app-backend
+  name: kaas-http-backend
   namespace: istio-system
 spec:
   hosts:
-    - {{ $app.backend.host | quote }}
+    - kaas-http.internal
   location: MESH_EXTERNAL
   resolution: STATIC
   endpoints:
-    - address: {{ $app.backend.address | quote }}
+    - address: {{ $address | quote }}
   ports:
-    - number: {{ $app.backend.port }}
-      name: http
+{{- range $port, $_ := $ports }}
+    - number: {{ $port }}
+      name: http-{{ $port }}
       protocol: HTTP
+{{- end }}
 ---
 apiVersion: networking.istio.io/v1beta1
 kind: ServiceEntry
@@ -49,34 +53,35 @@ metadata:
   namespace: istio-system
 spec:
   hosts:
-    - {{ $api.backend.host | quote }}
+    - kaas-api.internal
   location: MESH_EXTERNAL
   resolution: STATIC
   endpoints:
-    - address: {{ $api.backend.address | quote }}
+    - address: {{ $address | quote }}
   ports:
-    - number: {{ $api.backend.port }}
+    - number: {{ $api.port }}
       name: tls
       protocol: TLS
+{{- range .Values.kaas.http }}
 ---
-# The backend routes by Host header, which Istio preserves.
 apiVersion: networking.istio.io/v1beta1
 kind: VirtualService
 metadata:
-  name: kaas-app
+  name: kaas-{{ .name }}
   namespace: istio-system
 spec:
   hosts:
-    - {{ $app.host | quote }}
+    - {{ .host | quote }}
   gateways:
     - istio-system/teknoir-gateway
   http:
-    - name: kaas-app
+    - name: kaas-{{ .name }}
       route:
         - destination:
-            host: {{ $app.backend.host | quote }}
+            host: kaas-http.internal
             port:
-              number: {{ $app.backend.port }}
+              number: {{ .port }}
+{{- end }}
 ---
 apiVersion: networking.istio.io/v1beta1
 kind: VirtualService
@@ -95,7 +100,7 @@ spec:
             - {{ $api.host | quote }}
       route:
         - destination:
-            host: {{ $api.backend.host | quote }}
+            host: kaas-api.internal
             port:
-              number: {{ $api.backend.port }}
+              number: {{ $api.port }}
 {{- end }}
