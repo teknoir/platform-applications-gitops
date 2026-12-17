@@ -1,18 +1,18 @@
-{{- if .Values.contoai.enabled -}}
-{{- $domain := .Values.contoai.domain | default "delegated.site" -}}
-{{- $hosts := .Values.contoai.hosts | default (list $domain (printf "*.%s" $domain)) -}}
-{{- $credentialName := .Values.contoai.tls.credentialName | default (printf "%s-wildcard-tls" (replace "." "-" $domain)) -}}
-{{- $passthrough := eq (.Values.contoai.tls.mode | default "PASSTHROUGH") "PASSTHROUGH" -}}
+{{- if .Values.delegated.enabled -}}
+{{- $domain := .Values.delegated.domain | default "delegated.site" -}}
+{{- $hosts := .Values.delegated.hosts | default (list $domain (printf "*.%s" $domain)) -}}
+{{- $credentialName := .Values.delegated.tls.credentialName | default (printf "%s-wildcard-tls" (replace "." "-" $domain)) -}}
+{{- $passthrough := eq (.Values.delegated.tls.mode | default "PASSTHROUGH") "PASSTHROUGH" -}}
 ---
-# Edge Gateway for contoai (*.delegated.site): a second server on the same 443 listener
+# Edge Gateway for delegated (*.delegated.site): a second server on the same 443 listener
 # as teknoir-gateway, selected by SNI, so the two Gateway resources coexist.
-# PASSTHROUGH (default): the TLS connection goes untouched to the contoai ingress,
+# PASSTHROUGH (default): the TLS connection goes untouched to the delegated ingress,
 # which holds and renews its own certificate. SIMPLE: terminate here with a copied
 # wildcard Secret (old r415 setup).
 apiVersion: networking.istio.io/v1beta1
 kind: Gateway
 metadata:
-  name: contoai-gateway
+  name: delegated-gateway
   namespace: istio-system
 spec:
   selector:
@@ -31,7 +31,7 @@ spec:
   - port:
       number: 443
 {{- if $passthrough }}
-      name: tls-contoai
+      name: tls-delegated
       protocol: TLS
 {{- else }}
       name: https

@@ -1,0 +1,101 @@
+{{- if .Values.kaas.enabled -}}
+{{- $app := .Values.kaas.app -}}
+{{- $api := .Values.kaas.api -}}
+---
+# KaaS PoC on stakater-anders, outside this mesh (values.yaml kaas). Two names, two TLS modes:
+# - app: terminated here by teknoir-gateway (its *.teknoir.cloud certificate covers the name),
+#   then plain HTTP to the backend.
+# - api: forwarded by SNI untouched, so kubectl's client certificate reaches the Kamaji tenant API.
+#   Its exact SNI wins over teknoir-gateway's *.teknoir.cloud server on the same 443 listener.
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: kaas-gateway
+  namespace: istio-system
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  - port:
+      number: 443
+      name: tls-kaas-api
+      protocol: TLS
+    hosts:
+    - {{ $api.host | quote }}
+    tls:
+      mode: PASSTHROUGH
+---
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: kaas-app-backend
+  namespace: istio-system
+spec:
+  hosts:
+    - {{ $app.backend.host | quote }}
+  location: MESH_EXTERNAL
+  resolution: STATIC
+  endpoints:
+    - address: {{ $app.backend.address | quote }}
+  ports:
+    - number: {{ $app.backend.port }}
+      name: http
+      protocol: HTTP
+---
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: kaas-api-backend
+  namespace: istio-system
+spec:
+  hosts:
+    - {{ $api.backend.host | quote }}
+  location: MESH_EXTERNAL
+  resolution: STATIC
+  endpoints:
+    - address: {{ $api.backend.address | quote }}
+  ports:
+    - number: {{ $api.backend.port }}
+      name: tls
+      protocol: TLS
+---
+# The backend routes by Host header, which Istio preserves.
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: kaas-app
+  namespace: istio-system
+spec:
+  hosts:
+    - {{ $app.host | quote }}
+  gateways:
+    - istio-system/teknoir-gateway
+  http:
+    - name: kaas-app
+      route:
+        - destination:
+            host: {{ $app.backend.host | quote }}
+            port:
+              number: {{ $app.backend.port }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: kaas-api
+  namespace: istio-system
+spec:
+  hosts:
+    - {{ $api.host | quote }}
+  gateways:
+    - istio-system/kaas-gateway
+  tls:
+    - match:
+        - port: 443
+          sniHosts:
+            - {{ $api.host | quote }}
+      route:
+        - destination:
+            host: {{ $api.backend.host | quote }}
+            port:
+              number: {{ $api.backend.port }}
+{{- end }}

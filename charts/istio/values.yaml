@@ -71,11 +71,11 @@ istio-egressgateway:
 # Second public domain fronted by the staging edge (vpro since 2026-10-16, r415 before).
 # The single office public IP is port-forwarded here, so the hostname decision
 # happens on this cluster's ingress gateway. Default PASSTHROUGH: TLS for
-# delegated.site / *.delegated.site is forwarded by SNI to the contoai ingress, which
+# delegated.site / *.delegated.site is forwarded by SNI to the delegated ingress, which
 # terminates it with its own certificate (renewed there by its Loopia DNS-01 webhook),
 # so no certificate is copied here. tls.mode SIMPLE restores the old setup (terminate
-# here with a Secret copied by infra/scripts/copy-contoai-cert-secret.sh, re-encrypt).
-contoai:
+# here with a Secret copied by infra/scripts/copy-delegated-cert-secret.sh, re-encrypt).
+delegated:
   enabled: true
   domain: delegated.site
   # Explicit host list override (unset = [domain, *.domain]).
@@ -89,8 +89,8 @@ contoai:
     # Unset = "<domain-with-dashes>-wildcard-tls".
     credentialName: delegated-site-wildcard-tls
   backend:
-    # The contoai cluster is outside this mesh (same subnet, directly routable).
-    host: contoai-backend.internal
+    # The delegated cluster is outside this mesh (same subnet, directly routable).
+    host: delegated-backend.internal
     address: 192.168.2.204
     port: 443
     # SNI for the TLS origin hop to the backend. The wildcard certificate also
@@ -99,3 +99,24 @@ contoai:
     # Set true only if the backend certificate cannot be verified against the
     # gateway CA bundle. Prefer pinning a CA over disabling verification.
     insecureSkipVerify: false
+
+# KaaS PoC (Kamaji + Cluster Autoscaler) on stakater-anders, outside this mesh (templates/kaas.yaml).
+# Both names resolve through the *.teknoir.cloud DNS wildcard, so no DNS or certificate work is needed:
+# - app: <app.host> terminates here with the teknoir-cloud wildcard certificate (teknoir-gateway)
+#   and goes on as plain HTTP to app.backend; edge login is off for it (charts/auth istio.bypassAuth).
+# - api: <api.host> is forwarded by SNI (TLS passthrough) to the Kamaji tenant API, which keeps
+#   its own CA and client-certificate auth; its serving certificate must list api.host as a SAN.
+kaas:
+  enabled: true
+  app:
+    host: app-kaas.teknoir.cloud
+    backend:
+      host: kaas-app.internal
+      address: 192.168.2.19
+      port: 80
+  api:
+    host: api-kaas.teknoir.cloud
+    backend:
+      host: kaas-api.internal
+      address: 192.168.2.19
+      port: 443

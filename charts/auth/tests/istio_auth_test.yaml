@@ -122,6 +122,19 @@ tests:
       - equal:
           path: spec.configPatches[7].match.routeConfiguration.vhost.route.name
           value: keycloak
+      # istio.bypassAuth: backends that authenticate themselves or are public on purpose.
+      - equal:
+          path: spec.configPatches[8].match.routeConfiguration
+          value: {gateway: istio-system/delegated-gateway, vhost: {name: "delegated.site:443"}}
+      - equal:
+          path: spec.configPatches[9].match.routeConfiguration
+          value: {gateway: istio-system/teknoir-gateway, vhost: {name: "app-kaas.teknoir.cloud:443"}}
+      - equal:
+          path: spec.configPatches[9].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
+          value: true
+      - equal:
+          path: spec.configPatches[9].patch.value.typed_per_filter_config["envoy.filters.http.lua"].disabled
+          value: true
 
   - it: templates the cookie name and the shared host into the denial Lua
     documentIndex: 0
@@ -407,13 +420,13 @@ tests:
       kargo.enabled: true
     asserts:
       - equal:
-          path: spec.configPatches[9].match.routeConfiguration.vhost.name
+          path: spec.configPatches[10].match.routeConfiguration.vhost.name
           value: "kargo.teknoir.cloud:443"
       - equal:
-          path: spec.configPatches[9].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
+          path: spec.configPatches[10].patch.value.typed_per_filter_config["envoy.filters.http.ext_authz"].disabled
           value: true
       - equal:
-          path: spec.configPatches[9].patch.value.typed_per_filter_config["envoy.filters.http.lua"].disabled
+          path: spec.configPatches[10].patch.value.typed_per_filter_config["envoy.filters.http.lua"].disabled
           value: true
   - it: has no kargo exemption without kargo.enabled
     documentIndex: 0

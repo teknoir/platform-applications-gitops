@@ -12,7 +12,7 @@
 #      wildcard certificate for *.example.test as Secret example-test-wildcard-tls;
 #   2. mimics staging's 443: Gateway teknoir-gateway (HTTPS, example.test and *.example.test, SIMPLE) with a VirtualService
 #      www.example.test -> an HTTP echo, an EnvoyFilter on http_connection_manager (a Lua header) standing in for charts/auth's
-#      ext_authz, and a PASSTHROUGH server for another domain like contoai-gateway;
+#      ext_authz, and a PASSTHROUGH server for another domain like delegated-gateway;
 #   3. installs charts/stunner (--set domain=example.test) next to stand-in headless Services for wg-hub and the media relays;
 #   4. asserts the Gateways, Services, istioctl analyze, istiod/ingress config sync and the ingress filter chains;
 #   5. drives the ingress with turn_tls_probe.py (TLS handshake, STUN Binding, Allocate 401, TURN-REST Allocate,
@@ -206,11 +206,11 @@ spec:
 ---
 apiVersion: networking.istio.io/v1beta1
 kind: Gateway
-metadata: {name: contoai-gateway, namespace: $ISTIO_NS}
+metadata: {name: delegated-gateway, namespace: $ISTIO_NS}
 spec:
   selector: {istio: ingressgateway}
   servers:
-    - port: {number: 443, name: tls-contoai, protocol: TLS}
+    - port: {number: 443, name: tls-delegated, protocol: TLS}
       hosts: ["other.test", "*.other.test"]
       tls: {mode: PASSTHROUGH}
 ---
@@ -225,10 +225,10 @@ spec:
 ---
 apiVersion: networking.istio.io/v1beta1
 kind: VirtualService
-metadata: {name: contoai, namespace: $ISTIO_NS}
+metadata: {name: delegated, namespace: $ISTIO_NS}
 spec:
   hosts: ["*.other.test"]
-  gateways: [contoai-gateway]
+  gateways: [delegated-gateway]
   tls:
     - match: [{port: 443, sniHosts: ["*.other.test"]}]
       route: [{destination: {host: echo.$ISTIO_NS.svc.cluster.local, port: {number: 8080}}}]
