@@ -161,7 +161,8 @@ keycloakConfig:
     - anders.aslund@teknoir.ai
   image:
     repository: docker.io/adorsys/keycloak-config-cli
-    tag: 6.5.1-26.5.5
+    # Build for the Keycloak minor in keycloak.image (keycloak-theme Dockerfile FROM); bump both together.
+    tag: 6.6.0-26.8.1
     pullPolicy: IfNotPresent
   toolboxImage:
     repository: docker.io/alpine/k8s
