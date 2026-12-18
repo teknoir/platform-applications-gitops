@@ -2,4 +2,4 @@
 # Application (helm.valueFiles, charts/app-of-apps/templates/controllers.yaml). Written by the Kargo
 # stage pin-user-controller and by scripts/pin-image; do not edit by hand.
 image:
-  tag: sha-3a3fbbdd@sha256:2c3f1424a7d0bc1b18f069854b8af52e11595435f028f08fcf5bb1660ea3e6c2
+  tag: sha-bd048a0e@sha256:6b302fbd5e7d79280e5265e2f572795f1d81c9901334f12c6593256422a910c4
