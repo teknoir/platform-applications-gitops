@@ -120,7 +120,11 @@ clients:
       pkce.code.challenge.method: S256
       post.logout.redirect.uris: "https://{{ $d }}/*##https://*.{{ $d }}/*"
     defaultClientScopes: {{ toJson (append $scopes "teknoir") }}
-    optionalClientScopes: [offline_access]
+    # kc-admin-api (built in since Keycloak 26.8.2) adds the Admin API audience; the Admin API rejects
+    # tokens without it (CVE-2026-19688). Optional, so only user-controller's client-credentials token
+    # asks for it and browser tokens that oauth2-proxy forwards never carry it. Needs Keycloak >= 26.8.2:
+    # on an older one the scope does not exist and this import fails.
+    optionalClientScopes: [offline_access, kc-admin-api]
   # tnctl (cli): public client, OAuth device flow; tokens carry audience teknoir-cli, which
   # oauth2-proxy (--extra-jwt-issuers) and Backstage externalAccess accept.
 {{- if (.Values.ztna).enabled }}

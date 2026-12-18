@@ -61,13 +61,27 @@ tests:
       - matchRegex:
           path: data["master.yaml"]
           pattern: '(?m)^  - clientId: teknoir-cli\n(?: {4,}[^\n]*\n)*? {4}optionalClientScopes: \[offline_access, teknoir-ztna\]\n'
-      # the browser client (azp teknoir) is unchanged: its tokens are forwarded to every upstream
+      # the browser client (azp teknoir) gets no ZTNA scope: its tokens are forwarded to every upstream
       - matchRegex:
           path: data["master.yaml"]
-          pattern: '(?m)^  - clientId: teknoir\n(?: {4,}[^\n]*\n)*? {4}optionalClientScopes: \[offline_access\]\n'
+          pattern: '(?m)^  - clientId: teknoir\n(?: {4,}[^\n]*\n)*? {4}optionalClientScopes: \[offline_access, kc-admin-api\]\n'
       - notMatchRegex:
           path: data["master.yaml"]
           pattern: '(?m)^    defaultClientScopes: .*teknoir-ztna'
+
+  # Keycloak >= 26.8.2 Admin API: user-controller asks the teknoir client for kc-admin-api. Optional only:
+  # as a default scope every browser token that oauth2-proxy forwards would carry the Admin API audience.
+  - it: gives teknoir kc-admin-api as an optional scope and no client as a default scope
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - matchRegex:
+          path: data["master.yaml"]
+          pattern: '(?m)^  - clientId: teknoir\n(?: {4,}[^\n]*\n)*? {4}optionalClientScopes: \[offline_access, kc-admin-api\]\n'
+      - notMatchRegex:
+          path: data["master.yaml"]
+          pattern: '(?m)^    defaultClientScopes: .*kc-admin-api'
 
   # Only an install with ZTNA on gets the scope: with ztna off the realm is unchanged.
   - it: has no teknoir-ztna scope with ztna off
