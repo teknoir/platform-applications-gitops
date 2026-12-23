@@ -14,6 +14,9 @@ tests:
       - equal: {path: "spec.http[0].route[0].destination.port.number", value: 80}
       # no route timeout key at all: Istio rejects timeout: 0s (duration must be greater than 1ms)
       - notExists: {path: "spec.http[0].timeout"}
+      - equal: {path: "spec.http[0].headers.response.set.Strict-Transport-Security", value: "max-age=31536000; includeSubDomains"}
+      - equal: {path: "spec.http[0].headers.response.set.X-Content-Type-Options", value: "nosniff"}
+      - equal: {path: "spec.http[0].headers.response.set.X-Frame-Options", value: "SAMEORIGIN"}
   - it: renders nothing with ui.enabled false
     set:
       ui: {enabled: false}

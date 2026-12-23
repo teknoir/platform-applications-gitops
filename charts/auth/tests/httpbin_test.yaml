@@ -1,0 +1,22 @@
+suite: httpbin debug service gating
+templates:
+  - templates/httpbin.yaml
+tests:
+  - it: renders no httpbin resources by default (disabled for security)
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders httpbin resources only when explicitly enabled
+    set:
+      httpbin.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 5
+      - isKind:
+          of: VirtualService
+        documentIndex: 2
+      - equal:
+          path: metadata.name
+          value: httpbin
+        documentIndex: 2

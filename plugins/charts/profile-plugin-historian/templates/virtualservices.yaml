@@ -2,34 +2,6 @@
 apiVersion: networking.istio.io/v1beta1
 kind: VirtualService
 metadata:
-  name: historian-api
-  namespace: {{ .Release.Namespace }}
-  labels:
-    backstage.teknoir.org/plugin: historian-api
-    app.kubernetes.io/name: historian-api
-    app.kubernetes.io/instance: historian-api
-    owner: teknoir
-    teknoir.org/plugin: historian
-spec:
-  gateways:
-  - istio-system/teknoir-gateway
-  hosts:
-  - {{ .Values.domainPrefix }}{{ if .Values.domainPrefix }}.{{ end }}{{ .Values.domain }}
-  http:
-  - match:
-    - uri:
-        prefix: /{{ .Release.Namespace }}/historian-api/
-    rewrite:
-      uri: /
-    route:
-    - destination:
-        host: historian-api.{{ .Release.Namespace }}.svc.cluster.local
-        port:
-          number: 8000
----
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
   name: historian-middleend
   namespace: {{ .Release.Namespace }}
   labels:
