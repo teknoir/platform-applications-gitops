@@ -38,7 +38,7 @@ jwks:
     registry: harbor.teknoir.cloud/teknoir/jwks-server
     # Pinned by Kargo Stage pin-jwks-server (scripts/images.yaml) from Harbor since CI v4 P9.1: never
     # edit by hand. Never pin a tag that cannot be pulled: jwks is one replica with strategy Recreate.
-    version: sha-6b2ed8db@sha256:ca89900e279212823b3f26484d1fbf49026006c0fb0844fb37f54d9b6cb2f93e
+    version: sha-4ed59ea4@sha256:9516f2286a8daac66a084bc2c4e04c77626144f3bd1d6e89825f54308c82b00e
   resources:
     requests:
       cpu: 25m
