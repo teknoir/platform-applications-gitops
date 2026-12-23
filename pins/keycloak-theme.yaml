@@ -8,4 +8,4 @@ keycloak:
   image:
     # The keycloakx chart puts image.tag into the app.kubernetes.io/version label, so the pin is the
     # separate digest value (tag@digest in a label is invalid). scripts/pin-image style "digest".
-    digest: sha256:54e640068f495d5a657d167c9835f0fd0bced736ed19ccf23b35257223348e35
+    digest: sha256:60c676979f8b2eff91d2bdb5f5e1bdc974e6e2141981d69d47f87358de7f125f
