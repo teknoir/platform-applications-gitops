@@ -160,8 +160,7 @@ Teamspace AuthorizationPolicies (user-controller's per-user policies, profile-co
 `cluster.local/ns/istio-system/sa/istio-ingressgateway`). That is only sound if the gateway never forwards a client's own copy. ext_authz
 copies the headers listed in `allowed_upstream_headers` from oauth2-proxy's response but does not clear them when oauth2-proxy does
 not return them, so the first thing the Lua `envoy_on_request` does (this filter runs before ext_authz) is to remove
-`x-auth-request-email`, `-user`, `-preferred-username`, `-groups`, `-access-token`, `x-forwarded-access-token`, `x-forwarded-email` and
-`x-forwarded-user` from the request. ext_authz forwards only cookie, authorization and `x-forwarded-proto/-host/-uri` to oauth2-proxy,
+`x-auth-request-email`, `-user`, `-preferred-username`, `-groups`, `-access-token`, `x-forwarded-access-token`, `x-forwarded-email`, `x-forwarded-user`, `x-forwarded-preferred-username`, `x-forwarded-groups` and `verified-jwt` from the request. ext_authz forwards only cookie, authorization and `x-forwarded-proto/-host/-uri` to oauth2-proxy,
 and then sets the real headers, so the login and bearer flows are unchanged.
 
 The vhosts and routes where the Lua is switched off (harbor, keycloak, wg, delegated, kaas) do not strip. None of them routes to a teamspace; a

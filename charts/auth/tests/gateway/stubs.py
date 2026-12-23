@@ -34,7 +34,8 @@ SIGNIN += b"</body></html>" + b"\n" * (8492 - len(SIGNIN) - len(b"</body></html>
 assert len(SIGNIN) == 8492
 BLOCK = bytes(range(256)) * 4  # 1 KiB, repeated to make the large bodies (matrix.py recomputes them)
 IDENTITY_HEADERS = ("x-auth-request-email", "x-auth-request-user", "x-auth-request-preferred-username", "x-auth-request-groups",
-                    "x-auth-request-access-token", "x-forwarded-access-token", "x-forwarded-email", "x-forwarded-user")
+                    "x-auth-request-access-token", "x-forwarded-access-token", "x-forwarded-email", "x-forwarded-user",
+                    "x-forwarded-preferred-username", "x-forwarded-groups", "verified-jwt")
 BIG = 20 * 1024 * 1024
 BIG_403 = 5 * 1024 * 1024
 
@@ -75,7 +76,7 @@ class Authz(Quiet):
             return self.reply(200, b"", [("x-auth-request-email", "tester@teknoir.test")], head)
         if auth == "Bearer noemail-token" or f"{COOKIE}=noemail" in cookie:
             return self.reply(200, b"", [], head)
-        clear = ("set-cookie", f"{COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None")
+        clear = ("set-cookie", f"{COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax")
         if f"{COOKIE}=forbidden" in cookie:
             return self.reply(403, b"{}", [("content-type", "application/json"), clear], head)
         legacy = f"{COOKIE}=legacy" in cookie or orig.startswith(("/legacy403", "/oauth2x"))

@@ -1,0 +1,83 @@
+suite: backstage security hardening and keep-alive alignment
+templates:
+  - templates/configmap-app-config.yaml
+  - templates/deployment.yaml
+  - templates/istio-envoyfilter.yaml
+values:
+  - ../../../pins/backstage.yaml
+tests:
+  - it: overrides backend CORS, CSP, auth.environment, and server keep-alive timeouts in prod-env config
+    template: templates/configmap-app-config.yaml
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "  server:\\n    keepAliveTimeout: 65s\\n    headersTimeout: 70s"
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "  cors:\\n    origin: https://teknoir\\.cloud\\n    methods: \\[GET, HEAD, PATCH, POST, PUT, DELETE\\]\\n    credentials: true"
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "  csp:\\n    connect-src: \\[\"'self'\", \"https://teknoir\\.cloud\"\\]"
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "auth:\\n  environment: production"
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "localhost"
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "app:\\n  baseUrl:[^\\n]+\\n  server:"
+
+  - it: follows config.host for CORS and CSP origins while keeping config.domain for CSP_DOMAIN
+    set:
+      config.domain: teknoir.cloud
+      config.host: next.teknoir.cloud
+    asserts:
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "origin: https://next\\.teknoir\\.cloud"
+        template: templates/configmap-app-config.yaml
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: "connect-src: \\[\"'self'\", \"https://next\\.teknoir\\.cloud\"\\]"
+        template: templates/configmap-app-config.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: APP_CONFIG_auth_environment
+            value: "production"
+        template: templates/deployment.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CSP_DOMAIN
+            value: "teknoir.cloud"
+        template: templates/deployment.yaml
+        documentIndex: 0
+
+  - it: scopes the inbound idle_timeout EnvoyFilter to backstage-api port 7007 and follows instance name
+    template: templates/istio-envoyfilter.yaml
+    set:
+      name: backstage-next
+    asserts:
+      - isKind:
+          of: EnvoyFilter
+      - equal:
+          path: metadata.name
+          value: backstage-next-api-inbound-idle-timeout
+      - equal:
+          path: spec.workloadSelector.labels.app
+          value: backstage-next-api
+      - equal:
+          path: spec.configPatches[0].applyTo
+          value: CLUSTER
+      - equal:
+          path: spec.configPatches[0].match.context
+          value: SIDECAR_INBOUND
+      - equal:
+          path: spec.configPatches[0].match.cluster.portNumber
+          value: 7007
+      - equal:
+          path: spec.configPatches[0].patch.value.typed_extension_protocol_options["envoy.extensions.upstreams.http.v3.HttpProtocolOptions"].common_http_protocol_options.idle_timeout
+          value: 55s

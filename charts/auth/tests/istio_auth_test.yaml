@@ -228,6 +228,9 @@ tests:
           pattern: 'rh:replace\("cache-control", "no-store"\)'
       - matchRegex:
           path: spec.configPatches[1].patch.value.typed_config.inlineCode
+          pattern: 'rh:replace\("strict-transport-security", "max-age=31536000; includeSubDomains"\)'
+      - matchRegex:
+          path: spec.configPatches[1].patch.value.typed_config.inlineCode
           pattern: 'rh:remove\("set-cookie"\)'
       - matchRegex:
           path: spec.configPatches[1].patch.value.typed_config.inlineCode
@@ -280,21 +283,21 @@ tests:
           pattern: 'rh:add\("set-cookie", "_teknoir_oauth2_proxy_v2=" \.\. tail\)'
       - matchRegex:
           path: spec.configPatches[1].patch.value.typed_config.inlineCode
-          pattern: 'local tail = "; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None"'
+          pattern: 'local tail = "; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax"'
 
   - it: follows cookie domain, path and sameSite values for the clearing cookies
     documentIndex: 0
     set:
       oauth2Proxy.cookie.domain: sso.example.test
       oauth2Proxy.cookie.path: /app
-      oauth2Proxy.cookie.sameSite: lax
+      oauth2Proxy.cookie.sameSite: strict
     asserts:
       - matchRegex:
           path: spec.configPatches[1].patch.value.typed_config.inlineCode
           pattern: 'Domain=sso\.example\.test" \.\. tail'
       - matchRegex:
           path: spec.configPatches[1].patch.value.typed_config.inlineCode
-          pattern: 'local tail = "; Path=/app; Max-Age=0;.*SameSite=Lax"'
+          pattern: 'local tail = "; Path=/app; Max-Age=0;.*SameSite=Strict"'
 
   - it: sets a 30 s loop-guard marker cookie on the login redirect and answers a second denial with a page
     documentIndex: 0
@@ -367,7 +370,7 @@ tests:
           pattern: 'function envoy_on_request\(handle\)\n\s+local h = handle:headers\(\)\n\s+-- First[^\n]*\n\s+for _, name in ipairs\(identity_headers\) do\n\s+h:remove\(name\)\n\s+end\n'
       - matchRegex:
           path: spec.configPatches[1].patch.value.typed_config.inlineCode
-          pattern: 'local identity_headers = \{\n\s+"x-auth-request-email",\n\s+"x-auth-request-user",\n\s+"x-auth-request-preferred-username",\n\s+"x-auth-request-groups",\n\s+"x-auth-request-access-token",\n\s+"x-forwarded-access-token",\n\s+"x-forwarded-email",\n\s+"x-forwarded-user",\n\s*\}'
+          pattern: 'local identity_headers = \{\n\s+"x-auth-request-email",\n\s+"x-auth-request-user",\n\s+"x-auth-request-preferred-username",\n\s+"x-auth-request-groups",\n\s+"x-auth-request-access-token",\n\s+"x-forwarded-access-token",\n\s+"x-forwarded-email",\n\s+"x-forwarded-user",\n\s+"x-forwarded-preferred-username",\n\s+"x-forwarded-groups",\n\s+"verified-jwt",\n\s*\}'
       # the strip runs in the filter that sits before ext_authz, never in the marker filter after it
       - equal:
           path: spec.configPatches[1].patch.value.name

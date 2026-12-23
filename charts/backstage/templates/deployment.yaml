@@ -33,6 +33,10 @@ spec:
               value: "https://{{ .Values.config.host | default .Values.config.domain }}"
             - name: APP_CONFIG_backend_baseUrl
               value: "https://{{ .Values.config.host | default .Values.config.domain }}"
+            - name: APP_CONFIG_auth_environment
+              value: "production"
+            - name: CSP_DOMAIN
+              value: {{ .Values.config.domain | quote }}
             {{- if (.Values.virtualDevices).enabled }}
             - name: APP_CONFIG_teknoir_virtualDevices_enabled
               value: "true"
