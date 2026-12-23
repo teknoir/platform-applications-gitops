@@ -72,8 +72,10 @@ spec:
     rules:
     - to:
       - operation:
+          methods:
+          - GET
           paths:
-          - /*
+          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/*
           notPorts:
           - "18083"
   - permissions:
@@ -81,8 +83,10 @@ spec:
     rules:
     - to:
       - operation:
+          methods:
+          - GET
           paths:
-          - /*
+          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/*
           notPorts:
           - "18083"
   - permissions:
@@ -91,8 +95,10 @@ spec:
     rules:
     - to:
       - operation:
+          methods:
+          - GET
           paths:
-          - /*
+          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/*
           notPorts:
           - "18083"
   authpolicymatch: strict
@@ -109,6 +115,10 @@ metadata:
   name: dev-studio
   namespace: {{ .Release.Namespace }}
 spec:
+  # devstudio-controller VirtualServices rewrite /devstudio/<ns>/<name>/ to / on
+  # destination container port 8888. Notebooks also listen on 8888 without rewriting
+  # /notebook/<ns>/<name>/, so excluding /notebook/* isolates DevStudio on port 8888
+  # while strictly admitting only port 8888 (excluding EMQX dashboard port 18083).
   authpolicymatch: contains
   authpolicy:
   - permissions:
@@ -118,10 +128,22 @@ spec:
       - operation:
           methods:
           - GET
+          - HEAD
+          - OPTIONS
           paths:
           - /devstudio/{{ "{{.namespace}}" }}/*
           notPorts:
           - "18083"
+    - to:
+      - operation:
+          methods:
+          - GET
+          - HEAD
+          - OPTIONS
+          ports:
+          - "8888"
+          notPaths:
+          - /notebook/*
   - permissions:
     - write
     rules:
@@ -129,6 +151,8 @@ spec:
       - operation:
           methods:
           - GET
+          - HEAD
+          - OPTIONS
           - POST
           - PUT
           - PATCH
@@ -137,6 +161,20 @@ spec:
           - /devstudio/{{ "{{.namespace}}" }}/*
           notPorts:
           - "18083"
+    - to:
+      - operation:
+          methods:
+          - GET
+          - HEAD
+          - OPTIONS
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          ports:
+          - "8888"
+          notPaths:
+          - /notebook/*
 
 ---
 apiVersion: teknoir.org/v1
@@ -271,6 +309,7 @@ spec:
           - /{{ "{{.namespace}}" }}/grafana*
           - /{{ "{{.namespace}}" }}/prometheus*
           - /{{ "{{.namespace}}" }}/thanos*
+          - /{{ "{{.namespace}}" }}/influxdb2*
           notPorts:
           - "18083"
     - to:
@@ -297,6 +336,7 @@ spec:
           - /{{ "{{.namespace}}" }}/prometheus*
           - /{{ "{{.namespace}}" }}/alertmanager*
           - /{{ "{{.namespace}}" }}/thanos*
+          - /{{ "{{.namespace}}" }}/influxdb2*
           notPorts:
           - "18083"
 
@@ -365,10 +405,15 @@ spec:
           - /{{ "{{.namespace}}" }}/observatory*
           - /{{ "{{.namespace}}" }}/media-service*
           - /{{ "{{.namespace}}" }}/historian-middleend*
+          - /ping
           - /retrieve_events*
           - /events*
+          - /teknoir_events*
           - /feedbacks*
+          - /motions_aggregation*
           - /notifications*
+          - /count_events*
+          - /list_options*
           notPorts:
           - "18083"
   - permissions:
@@ -385,10 +430,15 @@ spec:
           - /{{ "{{.namespace}}" }}/observatory*
           - /{{ "{{.namespace}}" }}/media-service*
           - /{{ "{{.namespace}}" }}/historian-middleend*
+          - /ping
           - /retrieve_events*
           - /events*
+          - /teknoir_events*
           - /feedbacks*
+          - /motions_aggregation*
           - /notifications*
+          - /count_events*
+          - /list_options*
           notPorts:
           - "18083"
 
