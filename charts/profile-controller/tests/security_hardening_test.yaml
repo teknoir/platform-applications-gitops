@@ -1,0 +1,28 @@
+suite: profile-controller security hardening
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+values:
+  - ../../../pins/profile-controller.yaml
+release:
+  namespace: teknoir-system
+tests:
+  - it: hardens pod and container securityContext on profile-controller with explicit non-root UID/GID
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

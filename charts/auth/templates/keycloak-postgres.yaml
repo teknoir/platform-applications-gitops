@@ -57,6 +57,7 @@ spec:
       labels:
         app: keycloak-db
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: postgres
           image: docker.io/postgres:16

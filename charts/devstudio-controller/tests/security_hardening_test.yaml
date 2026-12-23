@@ -1,0 +1,24 @@
+suite: devstudio-controller security hardening
+templates:
+  - templates/deployment.yaml
+values:
+  - ../../../pins/devstudio-controller.yaml
+release:
+  namespace: teknoir-system
+tests:
+  - it: hardens pod and container securityContext on devstudio-controller
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

@@ -1,0 +1,26 @@
+suite: notebook-controller security hardening
+templates:
+  - templates/deployment.yaml
+values:
+  - ../../../pins/notebook-controller.yaml
+release:
+  namespace: teknoir-system
+tests:
+  - it: hardens pod and container securityContext on notebook-controller with explicit non-root UID/GID
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

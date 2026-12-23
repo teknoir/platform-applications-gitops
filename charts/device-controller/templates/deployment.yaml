@@ -65,6 +65,8 @@ spec:
         - name: github-app-secret
           readOnly: true
           mountPath: {{ .Values.githubApp.mountPath }}
+        - name: tmp
+          mountPath: /tmp
         ports:
         - name: metrics
           containerPort: 8080
@@ -87,6 +89,9 @@ spec:
       - name: github-app-secret
         secret:
           secretName: {{ .Values.githubApp.secretName }}
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi
       terminationGracePeriodSeconds: 10
       {{- with .Values.nodeSelector }}
       nodeSelector:

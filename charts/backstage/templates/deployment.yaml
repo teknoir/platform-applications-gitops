@@ -17,6 +17,7 @@ spec:
         # Backstage reads its config only at start: roll the pods when the app-config changes.
         checksum/app-config: {{ include (print $.Template.BasePath "/configmap-app-config.yaml") . | sha256sum }}
     spec:
+      automountServiceAccountToken: false
       {{- with .Values.backstage.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
