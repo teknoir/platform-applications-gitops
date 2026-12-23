@@ -5,7 +5,7 @@ historianApi:
   image:
     registry: harbor.teknoir.cloud/teknoir/historian-api
     # Pinned by Kargo Stage pin-historian-api (scripts/images.yaml) from Harbor since CI v4 P9.1: never edit by hand.
-    version: sha-776e30bd@sha256:11c7412d23ad3bb1312995e0b32ef76060807231fae35620092cf3105f3f9eaa
+    version: sha-e95c6fdf@sha256:0ac220b9d2aeaeb58c357cac20a7aad29b6ed1ca31528666d2fc6d3e55a2ea26
   resources:
     requests:
       cpu: 25m
