@@ -54,4 +54,4 @@ inferenceTopic: "/devices/+/events/inference"
 flushCacheBufferInterval: "30000"
 
 pvcSize: 10Gi
-serviceAccountName: default-editor
+serviceAccountName: observatory

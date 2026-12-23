@@ -1,0 +1,57 @@
+suite: alertmanager security hardening and least-privilege ServiceAccount
+release:
+  name: alertmanager
+  namespace: teknoir-demo
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployment.yaml
+tests:
+  - it: creates a dedicated alertmanager ServiceAccount with automountServiceAccountToken disabled
+    template: templates/serviceaccount.yaml
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: alertmanager
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: hardens alertmanager and configmap-reload containers and disables SA token mount
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: alertmanager
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[0].readOnly
+          value: true
+      - equal:
+          path: spec.template.spec.containers[1].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      - equal:
+          path: spec.template.spec.containers[1].volumeMounts[0].readOnly
+          value: true

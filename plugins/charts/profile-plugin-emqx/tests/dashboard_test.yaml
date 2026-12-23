@@ -256,6 +256,18 @@ tests:
           path: spec.selector.matchLabels["app.kubernetes.io/name"]
           value: emqx
         documentIndex: 1
+      - lengthEqual:
+          path: spec.rules
+          count: 1
+        documentIndex: 1
+      - equal:
+          path: spec.rules[0].from[0].source.namespaces
+          value: ["teknoir-system"]
+        documentIndex: 1
+      - equal:
+          path: spec.rules[0].to[0].operation.methods
+          value: ["GET", "POST", "PUT", "DELETE"]
+        documentIndex: 1
 
   - it: port 18083 of EMQX is denied to every mesh caller except the dashboard proxy (DENY beats all ALLOWs)
     template: templates/authorizationpolicy.yaml

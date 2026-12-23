@@ -75,7 +75,7 @@ spec:
           methods:
           - GET
           paths:
-          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/*
+          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/teamspace/logo/*
           notPorts:
           - "18083"
   - permissions:
@@ -86,7 +86,7 @@ spec:
           methods:
           - GET
           paths:
-          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/*
+          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/teamspace/logo/*
           notPorts:
           - "18083"
   - permissions:
@@ -98,7 +98,7 @@ spec:
           methods:
           - GET
           paths:
-          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/*
+          - /{{ "{{.namespace}}" }}/media-service/api/jpeg/teamspace/logo/*
           notPorts:
           - "18083"
   authpolicymatch: strict
