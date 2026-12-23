@@ -15,7 +15,7 @@ historianMiddleend:
   image:
     registry: harbor.teknoir.cloud/teknoir/historian-middle-end-api
     # Pinned by Kargo Stage pin-historian-middle-end-api (scripts/images.yaml) from Harbor since CI v4 P9.1: never edit by hand.
-    version: sha-9fe1a0e8@sha256:5af029cb934b77401d28b911b64b278f7b864d855a9060a8ff9e625d19359f2c
+    version: sha-f350b2f6@sha256:2306677fbdb0b694d1991f81d791bf8a557f4800107f3e90379c7a0ab5bd6e9e
   resources:
     requests:
       cpu: 25m
