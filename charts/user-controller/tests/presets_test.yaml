@@ -23,6 +23,22 @@ tests:
           path: spec.authpolicy[0].rules[0].to[0].operation.paths[2]
           value: "/{{.namespace}}/historian-middleend*"
         documentIndex: 0
+      - contains:
+          path: spec.authpolicy[0].rules[0].to[0].operation.paths
+          content: "/teknoir_events*"
+        documentIndex: 0
+      - contains:
+          path: spec.authpolicy[0].rules[0].to[0].operation.paths
+          content: "/motions_aggregation*"
+        documentIndex: 0
+      - contains:
+          path: spec.authpolicy[0].rules[0].to[0].operation.paths
+          content: "/count_events*"
+        documentIndex: 0
+      - contains:
+          path: spec.authpolicy[0].rules[0].to[0].operation.paths
+          content: "/list_options*"
+        documentIndex: 0
       # The websocket image stream is retired (plans/retire-ws-image-stream.md step 6): no /<ns>/ws* path.
       - notContains:
           path: spec.authpolicy[0].rules[0].to[0].operation.paths
@@ -40,6 +56,10 @@ tests:
           path: spec.authpolicy[1].rules[0].to[0].operation.paths[2]
           value: "/{{.namespace}}/historian-middleend*"
         documentIndex: 0
+      - contains:
+          path: spec.authpolicy[1].rules[0].to[0].operation.paths
+          content: "/teknoir_events*"
+        documentIndex: 0
       # The websocket image stream is retired (plans/retire-ws-image-stream.md step 6): no /<ns>/ws* path.
       - notContains:
           path: spec.authpolicy[1].rules[0].to[0].operation.paths
@@ -50,7 +70,7 @@ tests:
   # user-controller compiles every Claim rule into the user's namespace-wide ALLOW policy,
   # so only role-user-management (owner claim set) may admit the port, and every other
   # claim that has rules must exclude it. See plans/emqx-dashboard-access.md.
-  - it: core excludes the EMQX dashboard port in all three operations
+  - it: core narrows to read-only media-service JPEG snapshots and excludes the EMQX dashboard port in all three operations
     documentSelector:
       path: metadata.name
       value: core
@@ -62,17 +82,32 @@ tests:
           path: spec.authpolicy
           count: 3
       - equal:
+          path: spec.authpolicy[0].rules[0].to[0].operation.methods
+          value: ["GET"]
+      - equal:
+          path: spec.authpolicy[0].rules[0].to[0].operation.paths
+          value: ["/{{.namespace}}/media-service/api/jpeg/*"]
+      - equal:
           path: spec.authpolicy[0].rules[0].to[0].operation.notPorts
           value: ["18083"]
+      - equal:
+          path: spec.authpolicy[1].rules[0].to[0].operation.methods
+          value: ["GET"]
+      - equal:
+          path: spec.authpolicy[1].rules[0].to[0].operation.paths
+          value: ["/{{.namespace}}/media-service/api/jpeg/*"]
       - equal:
           path: spec.authpolicy[1].rules[0].to[0].operation.notPorts
           value: ["18083"]
       - equal:
+          path: spec.authpolicy[2].rules[0].to[0].operation.methods
+          value: ["GET"]
+      - equal:
+          path: spec.authpolicy[2].rules[0].to[0].operation.paths
+          value: ["/{{.namespace}}/media-service/api/jpeg/*"]
+      - equal:
           path: spec.authpolicy[2].rules[0].to[0].operation.notPorts
           value: ["18083"]
-      - equal:
-          path: spec.authpolicy[0].rules[0].to[0].operation.paths
-          value: ["/*"]
 
   - it: observatory excludes the EMQX dashboard port in both operations
     documentSelector:
@@ -133,7 +168,7 @@ tests:
           of: Claim
       - isNull:
           path: spec.authpolicy
-  - it: claim dev-studio scopes /devstudio/{{.namespace}}/* and excludes the EMQX dashboard port
+  - it: claim dev-studio scopes /devstudio/{{.namespace}}/* and rewritten port 8888 (excluding notebooks & EMQX port 18083)
     documentSelector:
       path: metadata.name
       value: dev-studio
@@ -147,8 +182,20 @@ tests:
           path: spec.authpolicy[0].rules[0].to[0].operation.notPorts
           value: ["18083"]
       - equal:
+          path: spec.authpolicy[0].rules[1].to[0].operation.ports
+          value: ["8888"]
+      - equal:
+          path: spec.authpolicy[0].rules[1].to[0].operation.notPaths
+          value: ["/notebook/*"]
+      - equal:
           path: spec.authpolicy[1].rules[0].to[0].operation.notPorts
           value: ["18083"]
+      - equal:
+          path: spec.authpolicy[1].rules[1].to[0].operation.ports
+          value: ["8888"]
+      - equal:
+          path: spec.authpolicy[1].rules[1].to[0].operation.notPaths
+          value: ["/notebook/*"]
   - it: claim devices scopes read-only Prometheus query endpoints and excludes the EMQX dashboard port
     documentSelector:
       path: metadata.name
