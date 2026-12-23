@@ -5,4 +5,4 @@
 # The per-device WireGuard web terminal image (SSH_PROXY_MODE=wireguard), '<immutable tag>@sha256:<digest>';
 # required once ztna.enabled (the comment on the images is in pins/wg-tunnel.yaml).
 ztna:
-  terminalImage: ghcr.io/teknoir/web-terminal:sha-74165387@sha256:8fc65e92c6617ae34372e6789b40102b3c253a585549766fb3c1a34414673b6e
+  terminalImage: ghcr.io/teknoir/web-terminal:sha-db432d3d@sha256:b8c026872c7310d811cb2daf5552276160cbec030e7377741ed57e78cb73bbb7
