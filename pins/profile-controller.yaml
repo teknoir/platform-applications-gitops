@@ -5,4 +5,4 @@ image:
   # Pinned by tag@digest: profile-controller teknoir-cloud (59523f59), r5 release line.
   # profile-controller 2b54db9 (teknoir-cloud #211: Deadend plugin off by default, plans/ssh-tunnel-removal.md
   # step 8). Previous pin: sha-59523f59@sha256:6d67f83d05da3f043f4a1382798830773d72fe721addef5919fd4d1c393b0fcf
-  tag: sha-f0f11ad5@sha256:d6266a11358c613d7c9b30722f94cd4772ca04c02d4b8113cb0a03c8279e96bc
+  tag: sha-fd1a93bf@sha256:2fb9237478ca307f145951fd7b3d5d481f68706356b42a202be3c34afac4727c
