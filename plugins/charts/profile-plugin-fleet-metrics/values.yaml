@@ -7,7 +7,7 @@ metricsProcessor:
   image:
     registry: harbor.teknoir.cloud/teknoir/fleet-metrics/metrics-processor
     # Pinned by Kargo Stage pin-fleet-metrics (scripts/images.yaml) from Harbor since CI v4 P9.1: never edit by hand.
-    version: sha-ba6ed3e0@sha256:95b558dd04895cc6771cd7ed6862ed4a490fbd164cdb9c511984224ba17a2497
+    version: sha-1b02652c@sha256:c214cfb924624dccef941a579a3a255cbfbc4d3cea82448f26f1d92873fd3a06
   resources:
     requests:
       cpu: 25m
@@ -17,7 +17,7 @@ metricsPublisher:
   image:
     registry: harbor.teknoir.cloud/teknoir/fleet-metrics/metrics-publisher
     # Pinned by Kargo Stage pin-fleet-metrics (scripts/images.yaml) from Harbor since CI v4 P9.1: never edit by hand.
-    version: sha-ba6ed3e0@sha256:4385a7f7c500cc2c4225442caf706ef10b0f9dd41667c7c75a8908b8ab729716
+    version: sha-1b02652c@sha256:1c5afc47784c2a01ff33f7dc55a45724b0db4a300f06f438cec77c81a642d70e
   resources:
     requests:
       cpu: 25m
