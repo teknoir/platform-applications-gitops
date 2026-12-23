@@ -21,6 +21,8 @@ spec:
       annotations:
         proxy.istio.io/config: '{"holdApplicationUntilProxyStarts": true }'
     spec:
+      serviceAccountName: jwks
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -62,6 +64,15 @@ spec:
           {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
         - name: redis
           image: "{{ .Values.redis.image.registry }}:{{ .Values.redis.image.version }}"
           ports:

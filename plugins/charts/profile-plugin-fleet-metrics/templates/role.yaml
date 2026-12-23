@@ -10,4 +10,4 @@ metadata:
 rules:
   - apiGroups:      ['teknoir.org']
     resources:      ['devices']
-    verbs:          ['list', 'get', 'watch', 'update', 'patch']
+    verbs:          ['get', 'list', 'watch']
