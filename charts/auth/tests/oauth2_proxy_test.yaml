@@ -91,3 +91,6 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: --cookie-name=_teknoir_oauth2_proxy_v2
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --cookie-samesite=lax

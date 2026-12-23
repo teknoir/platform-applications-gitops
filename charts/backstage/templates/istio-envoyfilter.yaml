@@ -1,0 +1,30 @@
+---
+# Keep the backstage-api sidecar's inbound loopback connection pool idle_timeout
+# (55s) shorter than Node.js backend.server.keepAliveTimeout (65s in
+# templates/configmap-app-config.yaml) so Envoy always closes idle HTTP/1.1
+# connections before Node does, eliminating 503 UC races on 127.0.0.6 -> 127.0.0.1:7007.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: {{ .Values.name }}-api-inbound-idle-timeout
+  namespace: {{ .Release.Namespace }}
+spec:
+  workloadSelector:
+    labels:
+      app: {{ .Values.name }}-api
+  configPatches:
+    - applyTo: CLUSTER
+      match:
+        context: SIDECAR_INBOUND
+        cluster:
+          portNumber: 7007
+      patch:
+        operation: MERGE
+        value:
+          typed_extension_protocol_options:
+            envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+              "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+              explicit_http_config:
+                http_protocol_options: {}
+              common_http_protocol_options:
+                idle_timeout: 55s

@@ -32,6 +32,18 @@ data:
         keys:
           - $include: /app/secrets/backend-auth-backstage-secrets.yaml
       baseUrl: https://{{ .Values.config.host | default .Values.config.domain }}
+      # Keep Node's HTTP/1.1 keep-alive timeout above the sidecar's inbound
+      # idle_timeout (55s in templates/istio-envoyfilter.yaml) so Envoy closes
+      # idle loopback connections first instead of 503 UC races at 5s.
+      server:
+        keepAliveTimeout: 65s
+        headersTimeout: 70s
+      cors:
+        origin: https://{{ .Values.config.host | default .Values.config.domain }}
+        methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+        credentials: true
+      csp:
+        connect-src: ["'self'", "https://{{ .Values.config.host | default .Values.config.domain }}"]
 {{- if ne .Values.name "backstage" }}
       # The image's app-config.yaml points at the Service "backstage-postgres"; another instance
       # must use its own database, not the one of the instance named backstage.
@@ -39,6 +51,9 @@ data:
         connection:
           host: {{ .Values.name }}-postgres
 {{- end }}
+
+    auth:
+      environment: production
 
     scaffolder:
       customActions:

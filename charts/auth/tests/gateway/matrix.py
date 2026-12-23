@@ -291,7 +291,7 @@ def check_clears(cookies, want):
         probs.append(f"want a host-only clearing cookie, got {ours}")
     for x in domain + hostonly:
         attrs = [a.strip() for a in x.split(";")]
-        for n in ("Path=/", "Max-Age=0", "Secure", "SameSite=None", f"Expires={EPOCH}"):
+        for n in ("Path=/", "Max-Age=0", "Secure", "SameSite=Lax", f"Expires={EPOCH}"):
             if n not in attrs:
                 probs.append(f"clearing cookie {x!r} lacks {n}")
     return probs
@@ -695,7 +695,8 @@ def run_identity_headers():
     g = "identity headers"
     forged = ["X-Auth-Request-Email: root@evil.test", "X-Auth-Request-User: root", "X-Auth-Request-Preferred-Username: root",
               "X-Auth-Request-Groups: admin", "X-Auth-Request-Access-Token: forged", "X-Forwarded-Access-Token: forged",
-              "X-Forwarded-Email: root@evil.test", "X-Forwarded-User: root"]
+              "X-Forwarded-Email: root@evil.test", "X-Forwarded-User: root",
+              "X-Forwarded-Preferred-Username: root", "X-Forwarded-Groups: admin", "Verified-Jwt: forged"]
     for proto in ("h1", "h2"):
         # authenticated: the forged copy is replaced by oauth2-proxy's value, every other forged header is gone
         for cred, tag in (([f"Cookie: {COOKIE}=good"], "cookie"), (["Authorization: Bearer good-token"], "bearer")):

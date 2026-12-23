@@ -173,6 +173,9 @@ spec:
                 "x-forwarded-access-token",
                 "x-forwarded-email",
                 "x-forwarded-user",
+                "x-forwarded-preferred-username",
+                "x-forwarded-groups",
+                "verified-jwt",
               }
 
               function envoy_on_request(handle)
@@ -266,6 +269,7 @@ spec:
                 rh:replace("content-type", "text/html; charset=utf-8")
                 rh:replace("content-length", tostring(#page))
                 rh:replace("cache-control", "no-store")
+                rh:replace("strict-transport-security", "max-age=31536000; includeSubDomains")
                 rh:replace("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'")
                 rh:remove("location")
                 return rh
@@ -305,6 +309,7 @@ spec:
                 rh:replace("location", "https://{{ $oauth2SharedHost }}/oauth2/start?rd=" .. urlencode(rd))
                 rh:replace("content-length", "0")
                 rh:replace("cache-control", "no-store")
+                rh:replace("strict-transport-security", "max-age=31536000; includeSubDomains")
                 rh:remove("content-type")
                 rh:add("set-cookie", "{{ $callbackRetryCookie }}=1; Path=/oauth2/callback; Max-Age=60; HttpOnly; Secure; SameSite=Lax")
               end
@@ -379,6 +384,7 @@ spec:
                   rh:replace("location", "https://{{ $oauth2SharedHost }}/oauth2/start?rd=" .. urlencode(rd))
                   rh:replace("content-length", "0")
                   rh:replace("cache-control", "no-store")
+                  rh:replace("strict-transport-security", "max-age=31536000; includeSubDomains")
                   rh:remove("content-type")
                   -- Loop guard: a browser that comes back denied within 30 s gets the page above, not another redirect.
                   -- Host-only on purpose: a tab on another host must still be redirected.
@@ -403,6 +409,7 @@ spec:
                 rh:replace("content-length", tostring(#payload))
                 rh:replace("www-authenticate", challenge)
                 rh:replace("cache-control", "no-store")
+                rh:replace("strict-transport-security", "max-age=31536000; includeSubDomains")
                 rh:remove("location")
                 if has_session then
                   clear_session_cookies(rh)

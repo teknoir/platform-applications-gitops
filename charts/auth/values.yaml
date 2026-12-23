@@ -75,7 +75,7 @@ oauth2Proxy:
     # the old cookie secret, and oauth2-proxy answers such a cookie with HTTP 500 instead of
     # a new login. A new name makes browsers ignore the stale cookie.
     name: _teknoir_oauth2_proxy_v2
-    sameSite: none
+    sameSite: lax
     path: /
     csrfPerRequest: false
     csrfExpire: 10m
