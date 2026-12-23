@@ -28,10 +28,14 @@ spec:
         proxy.istio.io/config: '{"holdApplicationUntilProxyStarts": true }'
     spec:
       serviceAccountName: {{ .Values.name }}
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 472
         runAsGroup: 472
+        runAsNonRoot: true
         runAsUser: 472
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: {{ .Values.name }}
           image: "{{ .Values.image.registry }}:{{ .Values.image.version }}"
@@ -107,6 +111,11 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
       volumes:
         - name: config
           configMap:

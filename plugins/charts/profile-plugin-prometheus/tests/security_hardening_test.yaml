@@ -1,0 +1,72 @@
+suite: prometheus security hardening and Istio authorization
+release:
+  name: prometheus
+  namespace: teknoir-demo
+templates:
+  - templates/prometheus-authpolicy.yaml
+  - templates/prometheus-deployment.yaml
+tests:
+  - it: prometheus-api ANDs in-mesh namespace source with allowed methods (never ORs them)
+    template: templates/prometheus-authpolicy.yaml
+    documentSelector:
+      path: metadata.name
+      value: prometheus-api
+    asserts:
+      - equal:
+          path: spec.action
+          value: ALLOW
+      - lengthEqual:
+          path: spec.rules
+          count: 1
+      - equal:
+          path: spec.rules[0].from[0].source.namespaces
+          value: ["teknoir-system", "teknoir-demo"]
+      - equal:
+          path: spec.rules[0].to[0].operation.methods
+          value: ["GET", "POST", "PUT", "DELETE"]
+
+  - it: denies Prometheus admin lifecycle and remote-write endpoints from istio-ingressgateway
+    template: templates/prometheus-authpolicy.yaml
+    documentSelector:
+      path: metadata.name
+      value: prometheus-deny-admin-ingress
+    asserts:
+      - equal:
+          path: spec.action
+          value: DENY
+      - equal:
+          path: spec.rules[0].from[0].source.principals
+          value: ["cluster.local/ns/istio-system/sa/istio-ingressgateway"]
+      - equal:
+          path: spec.rules[0].to[0].operation.paths
+          value:
+            - /teknoir-demo/prometheus/-/*
+            - /teknoir-demo/prometheus/api/v1/write
+
+  - it: hardens prometheus and configmap-reload containers as read-only with dropped capabilities
+    template: templates/prometheus-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[1].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[1].volumeMounts[0].readOnly
+          value: true
+      - equal:
+          path: spec.template.spec.containers[1].volumeMounts[1].readOnly
+          value: true

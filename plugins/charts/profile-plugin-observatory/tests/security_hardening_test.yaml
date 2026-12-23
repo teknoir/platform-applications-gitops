@@ -1,0 +1,78 @@
+suite: observatory security hardening and least-privilege ServiceAccount
+release:
+  name: observatory
+  namespace: teknoir-demo
+set:
+  domain: teknoir.cloud
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployments.yaml
+tests:
+  - it: creates a dedicated observatory ServiceAccount with automountServiceAccountToken disabled
+    template: templates/serviceaccount.yaml
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: observatory
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: hardens observatory-wss-mqtt off default-editor with non-root read-only securityContext
+    template: templates/deployments.yaml
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.name
+          value: observatory-wss-mqtt
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: observatory
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[1].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+
+  - it: hardens observatory-media-service off default-editor with non-root read-only securityContext and /tmp emptyDir
+    template: templates/deployments.yaml
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: metadata.name
+          value: observatory-media-service
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: observatory
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp

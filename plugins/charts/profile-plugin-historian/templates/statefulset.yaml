@@ -23,6 +23,8 @@ spec:
         prometheus.io/path: "/metrics"
         prometheus.io/port: "9216"
     spec:
+      serviceAccountName: historian
+      automountServiceAccountToken: false
       containers:
         - name: mongodb
           image: "{{ .Values.mongodb.image.registry }}:{{ .Values.mongodb.image.version }}"

@@ -21,6 +21,15 @@ spec:
       labels:
         app: alertmanager
     spec:
+      serviceAccountName: alertmanager
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: alertmanager-configmap-reload
         image: "{{ .Values.configmapReload.image.registry }}:{{ .Values.configmapReload.image.version }}"
@@ -28,9 +37,16 @@ spec:
         args:
           - --volume-dir=/etc/alertmanager
           - --webhook-url=http://127.0.0.1:9093/{{ .Release.Namespace }}/alertmanager/-/reload
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
         volumeMounts:
           - name: config-volume
             mountPath: /etc/alertmanager
+            readOnly: true
       - name: alertmanager
         image: "{{ .Values.alertmanager.image.registry }}:{{ .Values.alertmanager.image.version }}"
         args:
@@ -41,9 +57,15 @@ spec:
         ports:
         - name: alertmanager
           containerPort: 9093
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         volumeMounts:
         - name: config-volume
           mountPath: /etc/alertmanager
+          readOnly: true
         - name: slack-secret-volume
           mountPath: /etc/alertmanager/slack_api_url
           subPath: slack_api_url

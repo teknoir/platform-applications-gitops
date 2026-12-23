@@ -70,7 +70,7 @@ tests:
   # user-controller compiles every Claim rule into the user's namespace-wide ALLOW policy,
   # so only role-user-management (owner claim set) may admit the port, and every other
   # claim that has rules must exclude it. See plans/emqx-dashboard-access.md.
-  - it: core narrows to read-only media-service JPEG snapshots and excludes the EMQX dashboard port in all three operations
+  - it: core narrows to read-only teamspace logo JPEGs and excludes the EMQX dashboard port in all three operations
     documentSelector:
       path: metadata.name
       value: core
@@ -86,7 +86,7 @@ tests:
           value: ["GET"]
       - equal:
           path: spec.authpolicy[0].rules[0].to[0].operation.paths
-          value: ["/{{.namespace}}/media-service/api/jpeg/*"]
+          value: ["/{{.namespace}}/media-service/api/jpeg/teamspace/logo/*"]
       - equal:
           path: spec.authpolicy[0].rules[0].to[0].operation.notPorts
           value: ["18083"]
@@ -95,7 +95,7 @@ tests:
           value: ["GET"]
       - equal:
           path: spec.authpolicy[1].rules[0].to[0].operation.paths
-          value: ["/{{.namespace}}/media-service/api/jpeg/*"]
+          value: ["/{{.namespace}}/media-service/api/jpeg/teamspace/logo/*"]
       - equal:
           path: spec.authpolicy[1].rules[0].to[0].operation.notPorts
           value: ["18083"]
@@ -104,7 +104,7 @@ tests:
           value: ["GET"]
       - equal:
           path: spec.authpolicy[2].rules[0].to[0].operation.paths
-          value: ["/{{.namespace}}/media-service/api/jpeg/*"]
+          value: ["/{{.namespace}}/media-service/api/jpeg/teamspace/logo/*"]
       - equal:
           path: spec.authpolicy[2].rules[0].to[0].operation.notPorts
           value: ["18083"]

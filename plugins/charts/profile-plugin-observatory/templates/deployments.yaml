@@ -89,6 +89,7 @@ spec:
 {{/*        prometheus.io/port: "8000"*/}}
     spec:
       serviceAccountName: {{ .Values.serviceAccountName }}
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -158,10 +159,26 @@ spec:
           resources:
             {{- toYaml .Values.wssMqtt.resources | nindent 12 }}
           {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: keydb-persistent-storage
           persistentVolumeClaim:
             claimName: observatory-wss-mqtt-pvc
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -191,6 +208,7 @@ spec:
         owner: teknoir
     spec:
       serviceAccountName: {{ .Values.serviceAccountName }}
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -210,3 +228,20 @@ spec:
           resources:
             {{- toYaml .Values.mediaService.resources | nindent 12 }}
           {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

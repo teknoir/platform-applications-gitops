@@ -1,0 +1,37 @@
+suite: grafana security hardening
+release:
+  name: grafana
+  namespace: teknoir-demo
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployment.yaml
+  - templates/configmap-grafana.yaml
+tests:
+  - it: disables automountServiceAccountToken on grafana ServiceAccount
+    template: templates/serviceaccount.yaml
+    asserts:
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: hardens grafana Deployment securityContext while preserving UID/GID 472 for PVC
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 472
+            runAsGroup: 472
+            runAsNonRoot: true
+            runAsUser: 472
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

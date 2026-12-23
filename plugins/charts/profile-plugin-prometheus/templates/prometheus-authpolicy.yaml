@@ -14,11 +14,39 @@ spec:
       teknoir.org/plugin: prometheus
   action: ALLOW
   rules:
-    - to:
-        - operation:
-            methods: ["GET", "POST", "PUT", "DELETE"]
     - from:
         - source:
             namespaces:
               - "teknoir-system"
               - {{ .Release.Namespace }}
+      to:
+        - operation:
+            methods: ["GET", "POST", "PUT", "DELETE"]
+---
+# Block Prometheus lifecycle (/-/quit, /-/reload) and remote-write receiver (/api/v1/write)
+# from the external user ingress gateway. Loopback configmap-reload and in-mesh callers
+# do not carry the istio-ingressgateway principal and remain unaffected.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  labels:
+    app: prometheus
+    teknoir.org/plugin: prometheus
+  name: prometheus-deny-admin-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    matchLabels:
+      app: prometheus
+      teknoir.org/plugin: prometheus
+  action: DENY
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/istio-system/sa/istio-ingressgateway
+      to:
+        - operation:
+            paths:
+              - /{{ .Release.Namespace }}/prometheus/-/*
+              - /{{ .Release.Namespace }}/prometheus/api/v1/write

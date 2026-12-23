@@ -5,7 +5,7 @@ slackSecretName: alertmanager-slack-secret
 configmapReload:
   image:
     registry: jimmidyson/configmap-reload
-    version: v0.4.0
+    version: v0.9.0
 alertmanager:
   image:
     registry: prom/alertmanager

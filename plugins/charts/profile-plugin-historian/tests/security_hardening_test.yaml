@@ -1,0 +1,93 @@
+suite: historian security hardening and least-privilege ServiceAccount
+release:
+  name: historian
+  namespace: teknoir-demo
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployments.yaml
+  - templates/statefulset.yaml
+tests:
+  - it: creates a dedicated historian ServiceAccount with automountServiceAccountToken disabled
+    template: templates/serviceaccount.yaml
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: historian
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: hardens historian-api and historian-middleend with dedicated SA, no SA token, and dropped capabilities
+    template: templates/deployments.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: historian
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: historian
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+        documentIndex: 1
+
+  - it: hardens historian-sync streams off default-editor as non-root read-only
+    template: templates/deployments.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: historian
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 2
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+        documentIndex: 2
+
+  - it: uses dedicated historian SA without token on historian-mongodb while keeping PVC container unchanged
+    template: templates/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: historian
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
