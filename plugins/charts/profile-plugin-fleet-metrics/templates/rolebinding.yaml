@@ -9,7 +9,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 subjects:
  - kind: ServiceAccount
-   name: default-editor
+   name: fleet-metrics
    namespace: {{ .Release.Namespace }}
 roleRef:
  apiGroup: rbac.authorization.k8s.io

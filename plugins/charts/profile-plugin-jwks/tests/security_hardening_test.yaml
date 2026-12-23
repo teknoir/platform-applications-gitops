@@ -1,0 +1,43 @@
+suite: jwks security hardening
+release:
+  name: jwks
+  namespace: teknoir-demo
+set:
+  domain: teknoir.cloud
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployment.yaml
+tests:
+  - it: creates a dedicated jwks ServiceAccount with automountServiceAccountToken disabled
+    template: templates/serviceaccount.yaml
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: jwks
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: hardens the jwks container as non-root read-only with no SA token mounted
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: jwks
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault

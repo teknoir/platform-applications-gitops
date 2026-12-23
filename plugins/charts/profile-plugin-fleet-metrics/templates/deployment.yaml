@@ -25,7 +25,7 @@ spec:
         app: fleet-metrics
         teknoir.org/plugin: fleet-metrics
     spec:
-      serviceAccountName: default-editor
+      serviceAccountName: fleet-metrics
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -62,9 +62,19 @@ spec:
           {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: org-config
               mountPath: /data/org-config/
+              readOnly: true
         - name: fleet-metrics-metrics-pub
           image: "{{ .Values.metricsPublisher.image.registry }}:{{ .Values.metricsPublisher.image.version }}"
           imagePullPolicy: IfNotPresent
@@ -90,6 +100,15 @@ spec:
           {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
         - name: redis
           image: "{{ .Values.redis.image.registry }}:{{ .Values.redis.image.version }}"
           ports:
