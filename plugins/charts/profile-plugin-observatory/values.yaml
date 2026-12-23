@@ -40,7 +40,7 @@ mediaService:
   image:
     registry: ghcr.io/teknoir/observatory-media-service
     # Pinned by Kargo Stage pin-observatory-media-service (scripts/images.yaml) from ghcr (public) since CI v4 P9.1: never edit by hand.
-    version: sha-e549a128@sha256:93d192ec7abc5fb0d6f4b88b6661e2c0ce63e1af52c2d477da597290b38febb2
+    version: sha-715e4068@sha256:d0a1bde45cbff0ebd71e4d639c65548b1c1ba5dcb457bf8bb7e9f86e83a82aea
   resources:
     requests:
       cpu: 10m
