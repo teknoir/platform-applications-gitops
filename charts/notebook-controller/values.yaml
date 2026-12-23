@@ -16,6 +16,20 @@ imagePullSecrets: []
 serviceAccount:
   name: notebook-controller-service-account
 
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+
 addFsGroup: "true"
 
 parameters:

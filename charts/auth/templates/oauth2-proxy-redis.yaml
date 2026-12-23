@@ -59,6 +59,7 @@ spec:
       labels:
         app: {{ .Values.oauth2Proxy.redis.host }}
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: redis
           image: docker.io/redis:7.2-alpine

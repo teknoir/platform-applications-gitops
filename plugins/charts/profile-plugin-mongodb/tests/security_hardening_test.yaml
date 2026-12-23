@@ -1,0 +1,14 @@
+suite: mongodb security hardening
+release:
+  name: mongodb
+  namespace: teknoir-demo
+templates:
+  - templates/statefulset.yaml
+tests:
+  - it: disables default SA token automount on mongodb StatefulSet without altering PVC ownership
+    asserts:
+      - isKind:
+          of: StatefulSet
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false

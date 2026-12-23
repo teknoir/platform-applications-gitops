@@ -39,15 +39,15 @@ podAnnotations:
 
 podSecurityContext:
   runAsNonRoot: true
-  # fsGroup: 2000
+  seccompProfile:
+    type: RuntimeDefault
 
 securityContext:
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
   capabilities:
     drop:
     - ALL
-  # readOnlyRootFilesystem: true
-  # runAsUser: 1000
 
 config:
   projectId: teknoir

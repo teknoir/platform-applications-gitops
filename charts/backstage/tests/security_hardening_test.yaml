@@ -3,6 +3,7 @@ templates:
   - templates/configmap-app-config.yaml
   - templates/deployment.yaml
   - templates/istio-envoyfilter.yaml
+  - templates/postgres-statefulset.yaml
 values:
   - ../../../pins/backstage.yaml
 tests:
@@ -86,6 +87,10 @@ tests:
     template: templates/deployment.yaml
     asserts:
       - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 0
+      - equal:
           path: spec.template.spec.securityContext.seccompProfile.type
           value: RuntimeDefault
         documentIndex: 0
@@ -93,6 +98,10 @@ tests:
           path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
           value: false
         documentIndex: 0
+      - notEqual:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        documentIndex: 1
       - equal:
           path: spec.template.spec.securityContext.fsGroup
           value: 1000
@@ -118,3 +127,12 @@ tests:
           value:
             - ALL
         documentIndex: 1
+
+  - it: disables default SA token automount on backstage-postgres StatefulSet
+    template: templates/postgres-statefulset.yaml
+    asserts:
+      - isKind:
+          of: StatefulSet
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false

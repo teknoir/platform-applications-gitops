@@ -1,0 +1,37 @@
+suite: device-controller security hardening
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+values:
+  - ../../../pins/device-controller.yaml
+release:
+  namespace: teknoir-system
+tests:
+  - it: hardens device-controller with RuntimeDefault seccomp, readOnlyRootFilesystem, and bounded /tmp emptyDir
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir:
+              sizeLimit: 64Mi
