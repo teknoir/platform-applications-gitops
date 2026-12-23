@@ -9,6 +9,34 @@ metadata:
     teknoir.org/part-of: user-controller
   name: artifacts
   namespace: {{ .Release.Namespace }}
+spec:
+  authpolicymatch: contains
+  authpolicy:
+  - permissions:
+    - read
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          paths:
+          - /{{ "{{.namespace}}" }}/artifact-browser*
+          notPorts:
+          - "18083"
+  - permissions:
+    - write
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          paths:
+          - /{{ "{{.namespace}}" }}/artifact-browser*
+          notPorts:
+          - "18083"
 
 ---
 apiVersion: teknoir.org/v1
@@ -80,6 +108,35 @@ metadata:
     teknoir.org/part-of: user-controller
   name: dev-studio
   namespace: {{ .Release.Namespace }}
+spec:
+  authpolicymatch: contains
+  authpolicy:
+  - permissions:
+    - read
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          paths:
+          - /devstudio/{{ "{{.namespace}}" }}/*
+          notPorts:
+          - "18083"
+  - permissions:
+    - write
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          paths:
+          - /devstudio/{{ "{{.namespace}}" }}/*
+          notPorts:
+          - "18083"
 
 ---
 apiVersion: teknoir.org/v1
@@ -92,6 +149,24 @@ metadata:
     teknoir.org/part-of: user-controller
   name: devices
   namespace: {{ .Release.Namespace }}
+spec:
+  authpolicymatch: contains
+  authpolicy:
+  - permissions:
+    - read
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          paths:
+          - /{{ "{{.namespace}}" }}/prometheus/api/v1/query*
+          - /{{ "{{.namespace}}" }}/prometheus/api/v1/series*
+          - /{{ "{{.namespace}}" }}/prometheus/api/v1/labels*
+          - /{{ "{{.namespace}}" }}/prometheus/api/v1/label/*
+          notPorts:
+          - "18083"
 
 ---
 apiVersion: teknoir.org/v1
@@ -128,6 +203,35 @@ metadata:
     teknoir.org/part-of: user-controller
   name: label-studio
   namespace: {{ .Release.Namespace }}
+spec:
+  authpolicymatch: contains
+  authpolicy:
+  - permissions:
+    - read
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          paths:
+          - /{{ "{{.namespace}}" }}/label-studio*
+          notPorts:
+          - "18083"
+  - permissions:
+    - write
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          paths:
+          - /{{ "{{.namespace}}" }}/label-studio*
+          notPorts:
+          - "18083"
 
 ---
 apiVersion: teknoir.org/v1
@@ -152,6 +256,49 @@ metadata:
     teknoir.org/part-of: user-controller
   name: monitoring-tools
   namespace: {{ .Release.Namespace }}
+spec:
+  authpolicymatch: contains
+  authpolicy:
+  - permissions:
+    - read
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          paths:
+          - /{{ "{{.namespace}}" }}/grafana*
+          - /{{ "{{.namespace}}" }}/prometheus*
+          - /{{ "{{.namespace}}" }}/thanos*
+          notPorts:
+          - "18083"
+    - to:
+      - operation:
+          methods:
+          - GET
+          paths:
+          - /{{ "{{.namespace}}" }}/alertmanager*
+          notPorts:
+          - "18083"
+  - permissions:
+    - write
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          paths:
+          - /{{ "{{.namespace}}" }}/grafana*
+          - /{{ "{{.namespace}}" }}/prometheus*
+          - /{{ "{{.namespace}}" }}/alertmanager*
+          - /{{ "{{.namespace}}" }}/thanos*
+          notPorts:
+          - "18083"
 
 ---
 apiVersion: teknoir.org/v1
@@ -164,6 +311,35 @@ metadata:
     teknoir.org/part-of: user-controller
   name: notebooks
   namespace: {{ .Release.Namespace }}
+spec:
+  authpolicymatch: contains
+  authpolicy:
+  - permissions:
+    - read
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          paths:
+          - /notebook/{{ "{{.namespace}}" }}/*
+          notPorts:
+          - "18083"
+  - permissions:
+    - write
+    rules:
+    - to:
+      - operation:
+          methods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          paths:
+          - /notebook/{{ "{{.namespace}}" }}/*
+          notPorts:
+          - "18083"
 
 ---
 apiVersion: teknoir.org/v1
@@ -188,6 +364,7 @@ spec:
           paths:
           - /{{ "{{.namespace}}" }}/observatory*
           - /{{ "{{.namespace}}" }}/media-service*
+          - /{{ "{{.namespace}}" }}/historian-middleend*
           - /retrieve_events*
           - /events*
           - /feedbacks*
@@ -207,6 +384,7 @@ spec:
           paths:
           - /{{ "{{.namespace}}" }}/observatory*
           - /{{ "{{.namespace}}" }}/media-service*
+          - /{{ "{{.namespace}}" }}/historian-middleend*
           - /retrieve_events*
           - /events*
           - /feedbacks*
