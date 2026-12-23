@@ -1,0 +1,11 @@
+suite: ArgoCD VirtualService security headers
+templates:
+  - templates/virtualservice.yaml
+tests:
+  - it: sets HSTS, nosniff, and Referrer-Policy on argocd VirtualService
+    asserts:
+      - hasDocuments: {count: 1}
+      - isKind: {of: VirtualService}
+      - equal: {path: "spec.http[0].headers.response.set.Strict-Transport-Security", value: "max-age=31536000; includeSubDomains"}
+      - equal: {path: "spec.http[0].headers.response.set.X-Content-Type-Options", value: "nosniff"}
+      - equal: {path: "spec.http[0].headers.response.set.Referrer-Policy", value: "strict-origin-when-cross-origin"}

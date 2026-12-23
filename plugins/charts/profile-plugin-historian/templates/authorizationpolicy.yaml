@@ -1,0 +1,27 @@
+---
+# historian-api exposes raw MongoDB queries, aggregation pipelines, writes, and collection drops.
+# No browser UI or external client calls it directly; only in-namespace workloads (historian-middleend,
+# event streams, Devstudio flows) talk to http://historian-api:8000. Because teamspace ALLOW policies
+# permit ingress traffic across the namespace, this DENY policy (evaluated before any ALLOW) ensures
+# istio-ingressgateway and all other namespaces are unconditionally blocked from reaching historian-api.
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: historian-api-deny-external
+  namespace: {{ .Release.Namespace }}
+  labels:
+    backstage.teknoir.org/plugin: historian-api
+    app.kubernetes.io/name: historian-api
+    app.kubernetes.io/instance: historian-api
+    owner: teknoir
+    teknoir.org/plugin: historian
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: historian-api
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notNamespaces:
+              - {{ .Release.Namespace | quote }}

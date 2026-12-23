@@ -22,4 +22,11 @@ spec:
             host: {{ .Values.ui.service }}
             port:
               number: {{ .Values.ui.port }}
+      headers:
+        response:
+          set:
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+            X-Content-Type-Options: "nosniff"
+            X-Frame-Options: "SAMEORIGIN"
+            Referrer-Policy: "strict-origin-when-cross-origin"
 {{- end }}

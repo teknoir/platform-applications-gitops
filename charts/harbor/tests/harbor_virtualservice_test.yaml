@@ -1,0 +1,14 @@
+suite: Harbor VirtualService security headers
+templates:
+  - templates/harbor-virtualservice.yaml
+tests:
+  - it: sets HSTS and nosniff on API/registry routes and full security headers on portal UI
+    asserts:
+      - hasDocuments: {count: 1}
+      - isKind: {of: VirtualService}
+      - equal: {path: "spec.http[0].headers.response.set.Strict-Transport-Security", value: "max-age=31536000; includeSubDomains"}
+      - equal: {path: "spec.http[0].headers.response.set.X-Content-Type-Options", value: "nosniff"}
+      - equal: {path: "spec.http[1].headers.response.set.Strict-Transport-Security", value: "max-age=31536000; includeSubDomains"}
+      - equal: {path: "spec.http[1].headers.response.set.X-Content-Type-Options", value: "nosniff"}
+      - equal: {path: "spec.http[1].headers.response.set.X-Frame-Options", value: "SAMEORIGIN"}
+      - equal: {path: "spec.http[1].headers.response.set.Referrer-Policy", value: "strict-origin-when-cross-origin"}

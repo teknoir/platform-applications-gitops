@@ -47,6 +47,11 @@ spec:
             host: harbor-core.{{ $namespace }}.svc.cluster.local
             port:
               number: 80
+      headers:
+        response:
+          set:
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+            X-Content-Type-Options: "nosniff"
 
     # Route everything else (UI/static assets) to harbor-portal
     - name: harbor-portal
@@ -55,3 +60,10 @@ spec:
             host: harbor-portal.{{ $namespace }}.svc.cluster.local
             port:
               number: 80
+      headers:
+        response:
+          set:
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+            X-Content-Type-Options: "nosniff"
+            X-Frame-Options: "SAMEORIGIN"
+            Referrer-Policy: "strict-origin-when-cross-origin"

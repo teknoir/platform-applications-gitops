@@ -36,6 +36,11 @@ backstage:
   # The image is pulled from Harbor with the node credential (CI v4 P6.2), so no pull secret.
   imagePullSecrets: []
   resources: {}
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
 
 # Backstage API deployment
 backstageApi:
@@ -49,8 +54,15 @@ backstageApi:
   nodeOptions: '--max-old-space-size=8192'
   podSecurityContext:
     fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
   containerSecurityContext:
     runAsUser: 1000
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
   secrets:
     postgresSecretName: backstage-postgres-secrets
     keycloakSecretName: backstage-keycloak-secrets
