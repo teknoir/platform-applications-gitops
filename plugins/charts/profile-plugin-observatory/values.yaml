@@ -23,7 +23,7 @@ wssMqtt:
   image:
     registry: ghcr.io/teknoir/observatory-wss-mqtt
     # Pinned by Kargo Stage pin-observatory-wss-mqtt (scripts/images.yaml) from ghcr (public) since CI v4 P9.1: never edit by hand.
-    version: sha-3f058ce0@sha256:b201e38f3a31d2a38be8c2799c95cfdcfe6fbed7ee27e8adc7be43e4c88992f8
+    version: sha-01e630e5@sha256:5a528c20b2749ea9af8cea3e2e69d34c8f66ba2a04987ad60e28480a3319c947
   resources:
     requests:
       cpu: 10m
