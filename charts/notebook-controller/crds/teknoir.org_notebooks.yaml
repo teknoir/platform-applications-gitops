@@ -52,6 +52,7 @@ spec:
               cpu:
                 type: string
               gcsfuse:
+                description: Ignored since the GKE-only mount was replaced by sharedStorage.
                 type: boolean
               gpus:
                 items:
@@ -75,6 +76,11 @@ spec:
                 type: string
               memory:
                 type: string
+              sharedStorage:
+                description: |-
+                  SharedStorage mounts the teamspace's shared folder at /home/jovyan/cloudstorage,
+                  when shared storage is on in the teamspace.
+                type: boolean
               workspaceVolume:
                 properties:
                   accessModes:

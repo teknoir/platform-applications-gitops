@@ -1,0 +1,187 @@
+{{- if .Values.enabled }}
+# The SeaweedFS CSI driver, from upstream chart 0.2.51 (README.md, "Upgrading", says what was left out and why).
+#
+# Two DaemonSets: "mount" runs one weed process per folder; "node" is what the kubelet talks to. Both are OnDelete. A new
+# mount image reaches live folders as soon as a "node" pod is replaced, and killing "mount" cuts every folder of the node
+# for about 20 s, and a bot's until the bot restarts. So a person replaces them, in a quiet moment.
+apiVersion: storage.k8s.io/v1
+kind: CSIDriver
+metadata:
+  name: seaweedfs-csi-driver
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  attachRequired: false
+  podInfoOnMount: true
+  # "File" (upstream's default) makes the kubelet re-own every file of a folder at each pod start.
+  fsGroupPolicy: None
+  volumeLifecycleModes: [Persistent]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: seaweedfs-csi-node
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: seaweedfs-csi-node
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+rules:
+  # The driver reads a volume's size, which is its quota, from the PersistentVolume.
+  - apiGroups: [""]
+    resources: [persistentvolumes, nodes]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: seaweedfs-csi-node
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: seaweedfs-csi-node
+subjects:
+  - kind: ServiceAccount
+    name: seaweedfs-csi-node
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: seaweedfs-mount
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: mount}
+  updateStrategy:
+    type: OnDelete
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: mount}
+    spec:
+      priorityClassName: system-node-critical
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      initContainers:
+        {{- include "seaweedfs.stageWeed" (dict "image" .Values.csi.mountImage "publish" "false") | nindent 8 }}
+      containers:
+        - name: seaweedfs-mount
+          image: {{ .Values.csi.mountImage }}
+          args:
+            - --endpoint=unix:///var/lib/seaweedfs-mount/seaweedfs-mount.sock
+            - --weedBinary=/var/lib/seaweedfs-mount/bin/weed
+          # The weed processes inherit the signing keys.
+          envFrom:
+            - secretRef: {name: {{ .Values.secrets.security }}}
+          securityContext: {privileged: true}
+          resources:
+            {{- toYaml .Values.csi.mountResources | nindent 12 }}
+          volumeMounts:
+            - {name: kubelet-plugins, mountPath: /var/lib/kubelet/plugins, mountPropagation: Bidirectional}
+            - {name: kubelet-pods, mountPath: /var/lib/kubelet/pods, mountPropagation: Bidirectional}
+            - {name: dev, mountPath: /dev}
+            - {name: cache, mountPath: /var/cache/seaweedfs}
+            - {name: mount-socket, mountPath: /var/lib/seaweedfs-mount}
+      volumes:
+        - {name: kubelet-plugins, hostPath: {path: /var/lib/kubelet/plugins, type: Directory}}
+        - {name: kubelet-pods, hostPath: {path: /var/lib/kubelet/pods, type: Directory}}
+        - {name: dev, hostPath: {path: /dev, type: Directory}}
+        - {name: cache, emptyDir: {}}
+        - {name: mount-socket, hostPath: {path: /var/lib/seaweedfs-mount, type: DirectoryOrCreate}}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: seaweedfs-node
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: node}
+  updateStrategy:
+    type: OnDelete
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: node}
+    spec:
+      priorityClassName: system-node-critical
+      serviceAccountName: seaweedfs-csi-node
+      enableServiceLinks: false
+      # To repair a dead mount inside running containers.
+      hostPID: true
+      initContainers:
+        {{- include "seaweedfs.stageWeed" (dict "image" .Values.csi.mountImage "publish" "true") | nindent 8 }}
+      containers:
+        - name: csi-seaweedfs-plugin
+          image: {{ .Values.csi.driverImage }}
+          args:
+            - --endpoint=unix:///csi/csi.sock
+            - --filer=seaweedfs.{{ .Release.Namespace }}.svc.cluster.local:8888
+            - --nodeid=$(NODE_ID)
+            - --driverName=seaweedfs-csi-driver
+            - --mountEndpoint=unix:///var/lib/seaweedfs-mount/seaweedfs-mount.sock
+            - --cacheDir=/var/cache/seaweedfs
+            - --cacheCapacityMB={{ int .Values.csi.cacheCapacityMB }}
+            - --components=node
+            # Mount tracking survives a restart of this pod, and folders a dead mount left behind are swept.
+            - --mountStateDir=/csi/mount-state
+            - --kubeletPluginsDir=/var/lib/kubelet/plugins
+            # -dlm: writes and file locks are coordinated between all mounts of a file.
+            - '--mountExtraArgs=["-dlm=true","-memoryLimitMB={{ int .Values.csi.memoryLimitMB }}"]'
+          env:
+            - name: NODE_ID
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          envFrom:
+            - secretRef: {name: {{ .Values.secrets.security }}}
+          securityContext: {privileged: true}
+          ports:
+            - {name: healthz, containerPort: 9808, protocol: TCP}
+          livenessProbe:
+            httpGet: {path: /healthz, port: healthz, scheme: HTTP}
+            initialDelaySeconds: 10
+            timeoutSeconds: 3
+            periodSeconds: 60
+          resources:
+            {{- toYaml .Values.csi.driverResources | nindent 12 }}
+          volumeMounts:
+            - {name: plugin, mountPath: /csi}
+            - {name: kubelet-plugins, mountPath: /var/lib/kubelet/plugins, mountPropagation: Bidirectional}
+            - {name: kubelet-pods, mountPath: /var/lib/kubelet/pods, mountPropagation: Bidirectional}
+            - {name: dev, mountPath: /dev}
+            - {name: cache, mountPath: /var/cache/seaweedfs}
+            - {name: mount-socket, mountPath: /var/lib/seaweedfs-mount}
+        - name: driver-registrar
+          image: {{ .Values.csi.registrarImage }}
+          args:
+            - --csi-address=/csi/csi.sock
+            - --kubelet-registration-path=/var/lib/kubelet/plugins/seaweedfs-csi-driver/csi.sock
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: plugin, mountPath: /csi}
+            - {name: registration, mountPath: /registration}
+        - name: liveness-probe
+          image: {{ .Values.csi.livenessImage }}
+          args: [--csi-address=/csi/csi.sock, --http-endpoint=:9808]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: plugin, mountPath: /csi}
+      volumes:
+        - {name: registration, hostPath: {path: /var/lib/kubelet/plugins_registry, type: DirectoryOrCreate}}
+        - {name: plugin, hostPath: {path: /var/lib/kubelet/plugins/seaweedfs-csi-driver, type: DirectoryOrCreate}}
+        - {name: kubelet-plugins, hostPath: {path: /var/lib/kubelet/plugins, type: Directory}}
+        - {name: kubelet-pods, hostPath: {path: /var/lib/kubelet/pods, type: Directory}}
+        - {name: dev, hostPath: {path: /dev, type: Directory}}
+        - {name: cache, emptyDir: {}}
+        - {name: mount-socket, hostPath: {path: /var/lib/seaweedfs-mount, type: DirectoryOrCreate}}
+{{- end }}

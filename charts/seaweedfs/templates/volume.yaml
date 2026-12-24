@@ -1,0 +1,47 @@
+{{- if .Values.enabled }}
+# Never pruned or deleted with the Application: this is the data of every teamspace.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: seaweedfs-data
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  capacity:
+    storage: {{ .Values.data.size }}
+  accessModes: [ReadWriteOnce]
+  volumeMode: Filesystem
+  storageClassName: ""
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    name: seaweedfs-data
+    namespace: {{ .Release.Namespace }}
+  hostPath:
+    path: {{ .Values.data.hostPath }}
+    type: DirectoryOrCreate
+  {{- with .Values.data.nodeAffinity }}
+  nodeAffinity:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: seaweedfs-data
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  volumeMode: Filesystem
+  storageClassName: ""
+  volumeName: seaweedfs-data
+  resources:
+    requests:
+      storage: {{ .Values.data.size }}
+{{- end }}

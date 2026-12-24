@@ -1,0 +1,57 @@
+# SeaweedFS for the teamspace shared storage (plans/unified-storage/design.md, README.md). One node, one disk, one copy.
+# Everything in this namespace is trusted with every teamspace's data; never run a tenant workload here.
+
+# Off: only the Namespace renders. platform-secrets writes Secrets into the namespace, so on a new cluster it has to exist
+# one release earlier.
+enabled: false
+
+server:
+  # Pinned: '<tag>@<image index digest>' (crane digest).
+  image: docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+  # Size of one volume file, and how many there may be: together the budget of the whole store (1 TiB). It is what stops
+  # one teamspace's S3 uploads from filling the disk that Harbor and the VM disks share.
+  volumeSizeLimitMB: 1024
+  maxVolumes: 1024
+  # Below this much free space on that disk SeaweedFS goes read-only.
+  minFreeSpace: 300GiB
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 4Gi}
+
+data:
+  # hostPath with Retain, like Harbor's: the data outlives the Application, the claim and a k3s reinstall.
+  hostPath: /opt/teknoir/seaweedfs
+  # A label for a hostPath volume; the budget above is the real limit.
+  size: 1Ti
+  # The node that holds the disk; empty = any node (a single-node cluster).
+  nodeAffinity: {}
+
+# Secrets of platform-secrets (charts/platform-secrets/values.yaml).
+secrets:
+  # accessKey, secretKey: the S3 and IAM administrator. profile-controller reads it to make buckets.
+  admin: seaweedfs-admin
+  # The four signing keys, named as the environment variables SeaweedFS reads (WEED_JWT_*).
+  security: seaweedfs-security
+
+csi:
+  # The node plugin and the mount service that runs every folder of the node. From upstream chart 0.2.51, without its
+  # controller (static volumes need none, and it could read every Secret of the cluster).
+  driverImage: docker.io/chrislusf/seaweedfs-csi-driver:v1.4.44@sha256:4a03fce37636f0dad935a6d5e00c1d0b267746ad947a140554f0abe26699d0c9
+  mountImage: docker.io/chrislusf/seaweedfs-mount:v1.4.44@sha256:c5010f0c35303673e82a3d067f9a1e154cc47a8db0c64d5d5d375a041ea0a0b0
+  registrarImage: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.8.0@sha256:f6717ce72a2615c7fbc746b4068f788e78579c54c43b8716e5ce650d97af2df1
+  livenessImage: registry.k8s.io/sig-storage/livenessprobe:v2.10.0@sha256:4dc0b87ccd69f9865b89234d8555d3a614ab0a16ed94a3016ffd27f8106132ce
+  # Read cache on the node's disk and memory limit, per folder.
+  cacheCapacityMB: 1024
+  memoryLimitMB: 1024
+  mountResources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 16Gi}
+  driverResources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 512Mi}
+
+monitoring:
+  enabled: true
+  # The platform Prometheus reads monitors and rules only from this namespace, with this label.
+  namespace: teknoir-system
+  release: monitoring

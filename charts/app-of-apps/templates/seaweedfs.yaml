@@ -1,0 +1,49 @@
+{{- /*
+SeaweedFS (charts/seaweedfs): the object store and the CSI driver behind the teamspace shared storage.
+
+Two gates, both required, as in virtual-devices.yaml: seaweedfs.enabled in this environment's values, and the environment
+(.Values.project) in the allowlist below, so a cherry-pick onto teknoir-online or teknoir-local renders nothing there.
+AWS and GCP use the provider's object store and never this chart (charts/profile-controller/presets).
+
+seaweedfs.serverEnabled comes one release after seaweedfs.enabled on a new cluster: the first makes the namespace, which has
+to exist before platform-secrets can write the Secrets the server needs.
+
+No resources-finalizer and no sync wave: removing the Application leaves the namespace, the data and the running mounts.
+*/ -}}
+{{- $allowedProjects := list "teknoir-cloud" }}
+{{- if and (.Values.seaweedfs).enabled (has .Values.project $allowedProjects) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: seaweedfs
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  destination:
+    namespace: teknoir-storage
+    server: https://kubernetes.default.svc
+  source:
+    path: charts/seaweedfs
+    repoURL: https://github.com/teknoir/platform-applications-gitops
+    targetRevision: {{ include "app-of-apps.revision" . }}
+    helm:
+      parameters:
+        - name: enabled
+          value: {{ ternary "true" "false" (eq (toString (.Values.seaweedfs).serverEnabled) "true") | quote }}
+  project: {{ .Values.project }}
+  syncPolicy:
+    syncOptions:
+      # The chart renders the Namespace itself (labels, and it is kept on removal), so CreateNamespace is not used.
+      - ServerSideApply=true
+    automated:
+      prune: true
+      selfHeal: true
+      enabled: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+{{- end }}

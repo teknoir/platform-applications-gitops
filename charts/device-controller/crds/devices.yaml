@@ -369,6 +369,12 @@ spec:
                       never "4GiB" or "4096Mi".
                     pattern: ^([1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-6])Gi$
                     type: string
+                  sharedStorage:
+                    description: |-
+                      SharedStorage shares the teamspace's shared folder into the VM (virtiofs),
+                      while its claim exists in the runtime namespace. It is honoured only on a
+                      TeknoirBot's Device, and applies when the VM next starts.
+                    type: boolean
                 required:
                 - cpu
                 - disk

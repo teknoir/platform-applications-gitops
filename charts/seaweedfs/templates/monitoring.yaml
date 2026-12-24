@@ -1,0 +1,74 @@
+{{- if and .Values.monitoring.enabled .Values.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: seaweedfs
+  namespace: {{ .Values.monitoring.namespace }}
+  labels:
+    release: {{ .Values.monitoring.release }}
+spec:
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace }}]
+  selector:
+    matchLabels:
+      {{- include "seaweedfs.selector" . | nindent 6 }}
+  podMetricsEndpoints:
+    # Plain http: the namespace has no sidecars.
+    - port: metrics
+      scheme: http
+      interval: 30s
+      relabelings:
+        # action spelled out: the CRD defaults it to replace, and a missing default keeps ArgoCD OutOfSync.
+        - {action: replace, targetLabel: job, replacement: seaweedfs}
+      metricRelabelings:
+        - {action: drop, sourceLabels: [__name__], regex: ".*_bucket"}
+  sampleLimit: 5000
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: seaweedfs
+  namespace: {{ .Values.monitoring.namespace }}
+  labels:
+    release: {{ .Values.monitoring.release }}
+spec:
+  groups:
+    - name: seaweedfs
+      rules:
+        - alert: SharedStorageDown
+          expr: absent(up{job="seaweedfs"} == 1)
+          for: 10m
+          labels: {severity: critical}
+          annotations:
+            summary: Shared storage is down
+            description: SeaweedFS has not answered for 10 minutes. The cloudstorage folder of every teamspace hangs until it is back.
+        - alert: SharedStorageReadOnly
+          expr: sum(SeaweedFS_volumeServer_read_only_volumes{job="seaweedfs",type="isDiskSpaceLow"}) > 0
+          for: 10m
+          labels: {severity: critical}
+          annotations:
+            summary: Shared storage is read-only, the disk is almost full
+            description: 'Less than {{ .Values.server.minFreeSpace }} is free on the disk that holds {{ .Values.data.hostPath }}, so SeaweedFS refuses writes.'
+        # ArgoCD calls an OnDelete DaemonSet healthy even when its pod does not run.
+        - alert: SharedStorageMountsDown
+          expr: 'kube_daemonset_status_number_available{namespace="{{ .Release.Namespace }}"} < kube_daemonset_status_desired_number_scheduled{namespace="{{ .Release.Namespace }}"}'
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: A shared storage DaemonSet is down
+            description: '{{ "{{ $labels.daemonset }}" }} is not running on every node. Without it no workspace with the cloudstorage folder can start.'
+        - alert: SharedStorageBudgetLow
+          expr: 'sum(SeaweedFS_s3_bucket_physical_size_bytes{job="seaweedfs"}) > 0.8 * {{ mul .Values.server.volumeSizeLimitMB .Values.server.maxVolumes 1048576 }}'
+          for: 30m
+          labels: {severity: warning}
+          annotations:
+            summary: Shared storage has used 80% of its budget
+            description: 'All teamspaces together may use {{ div (mul .Values.server.volumeSizeLimitMB .Values.server.maxVolumes) 1024 }} GiB (server.maxVolumes).'
+        - alert: SharedStorageDiskError
+          expr: max(SeaweedFS_volumeServer_disk_error_status{job="seaweedfs"}) > 0
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: Shared storage has a disk error
+            description: SeaweedFS reports an error on its data disk. There is one copy of the data.
+{{- end }}
