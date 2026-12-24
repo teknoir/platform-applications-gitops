@@ -112,7 +112,7 @@ Virtual devices: the ResourceQuota hard limits for one allowance. Integer math o
 overcommit. Renders the YAML map entries of spec.hard.
   requests.cpu = ceil(C*1000/O)+1000m   limits.cpu = C+1
   requests.memory = (M+D)Gi            limits.memory = (M+D+1)Gi
-  requests.storage = ceil(2.2*S)Gi
+  requests.storage = ceil(2.2*S)Gi+1Gi  (the 1Gi and one PVC: the claim of the teamspace's shared folder)
 With devices: 0 (revoked) the VM/VMI/DataVolume counts are 0, so nothing new can be
 created; pods, PVCs and Secrets keep the headroom of one device so existing guests can
 still restart or reschedule.
@@ -129,8 +129,8 @@ limits.cpu: {{ add $c 1 | toString | quote }}
 {{- $h := max $d 1 }}
 requests.memory: {{ printf "%dGi" (add $m $h) | quote }}
 limits.memory: {{ printf "%dGi" (add $m $h 1) | quote }}
-requests.storage: {{ printf "%dGi" (div (add (mul 22 $s) 9) 10) | quote }}
-persistentvolumeclaims: {{ mul 3 $h | toString | quote }}
+requests.storage: {{ printf "%dGi" (add (div (add (mul 22 $s) 9) 10) 1) | quote }}
+persistentvolumeclaims: {{ add (mul 3 $h) 1 | toString | quote }}
 pods: {{ mul 3 $h | toString | quote }}
 count/secrets: {{ add (mul 2 $h) 2 | toString | quote }}
 count/virtualmachines.kubevirt.io: {{ $d | toString | quote }}

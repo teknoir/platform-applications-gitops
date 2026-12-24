@@ -5,7 +5,7 @@ devices, in the runtime namespaces only (label teknoir.org/component=virtual-dev
 
 Why: a teamspace may write in its own runtime namespace (the device-controller does, for an admitted Device), so a
 user with edit rights there could otherwise run a VM that is shaped like a privileged pod: a hostDisk volume (a host
-path written from the guest), a hostDevice or GPU (host PCI), a filesystem (a host directory in the guest), a bridge
+path written from the guest), a hostDevice or GPU (host PCI), a filesystem other than the teamspace's shared folder, a bridge
 or multus network (the pod network of another teamspace), accessCredentials (the guest agent), TPM, launchSecurity,
 dedicated CPU placement or hugepages, or a VM with a hook sidecar (a privileged container in the virt-launcher pod).
 The policy allow-lists what BuildVM (device-controller internal/controller/plugin_virtualdevice/vm.go) builds, so the
@@ -119,16 +119,21 @@ spec:
     - name: templateAnnotations
       expression: "variables.vmTemplate.?metadata.orValue({}).?annotations.orValue({}) == null ? {} : variables.vmTemplate.?metadata.orValue({}).?annotations.orValue({})"
   validations:
-    # volumes: the controller's two sources only (a dataVolume PVC and the cloud-init Secret).
-    - expression: "variables.volumes.all(v, type(v) == map && v.filter(k, k != 'name').all(k, k in ['dataVolume', 'cloudInitNoCloud']))"
-      message: "a virtual device volume may only be dataVolume or cloudInitNoCloud (no hostDisk, persistentVolumeClaim, containerDisk, secret, serviceAccount, configMap, emptyDisk, ephemeral, sysprep or memoryDump volume)"
+    # volumes: the controller's sources only: a dataVolume PVC, the cloud-init Secret, and the teamspace's shared folder, which
+    # is a claim profile-controller writes (never attached as a disk: any pod of the teamspace could write a disk image into it).
+    - expression: "variables.volumes.all(v, type(v) == map && v.filter(k, k != 'name').all(k, k in ['dataVolume', 'cloudInitNoCloud'] || (k == 'persistentVolumeClaim' && v.?name.orValue('') == 'shared-storage' && type(v.persistentVolumeClaim) == map && v.persistentVolumeClaim.all(f, f == 'claimName') && v.persistentVolumeClaim.?claimName.orValue('') == 'shared-storage')))"
+      message: "a virtual device volume may only be dataVolume, cloudInitNoCloud or the teamspace's shared folder (persistentVolumeClaim shared-storage, volume name shared-storage); no hostDisk, containerDisk, secret, serviceAccount, configMap, emptyDisk, ephemeral, sysprep or memoryDump volume"
     # devices: no host PCI, GPU or host directory.
     - expression: "size(variables.hostDevices) == 0"
       message: "spec.domain.devices.hostDevices is not allowed on a virtual device (no host PCI passthrough)"
     - expression: "size(variables.gpus) == 0"
       message: "spec.domain.devices.gpus is not allowed on a virtual device (no GPU passthrough)"
-    - expression: "size(variables.filesystems) == 0"
-      message: "spec.domain.devices.filesystems is not allowed on a virtual device (no host directory shared into the guest)"
+    - expression: "size(variables.filesystems) == 0 || (size(variables.filesystems) == 1 && variables.filesystems.all(f, type(f) == map && f.all(k, k in ['name', 'virtiofs']) && f.?name.orValue('') == 'shared-storage' && 'virtiofs' in f))"
+      message: "spec.domain.devices.filesystems may only be the teamspace's shared folder on a virtual device (one virtiofs filesystem named shared-storage)"
+    - expression: "variables.volumes.exists(v, type(v) == map && 'persistentVolumeClaim' in v) == (size(variables.filesystems) == 1)"
+      message: "the shared-storage claim of a virtual device is used by the shared-storage filesystem, and only by it"
+    - expression: "variables.disks.all(d, type(d) == map && d.?name.orValue('') != 'shared-storage')"
+      message: "the shared folder of a virtual device may not be attached as a disk"
     # accessCredentials (guest agent, injected SSH keys), TPM, launchSecurity (SEV and the like).
     - expression: "size(variables.accessCredentials) == 0"
       message: "spec.accessCredentials is not allowed on a virtual device"

@@ -25,8 +25,15 @@ kubevirt:
     nodeSelector: {teknoir.org/virtual-devices: "true"}
     tolerations:
       - {key: teknoir.org/ci, operator: Exists, effect: NoSchedule}
-  # No feature gates: nothing in the virtual-device design needs one.
-  featureGates: []
+  # EnableVirtioFsStorageVolumes (Alpha in v1.8.4 and v1.10): a TeknoirBot's shared folder is a claim shared into its VM with
+  # virtiofs (plans/unified-storage/design.md). The VM shape policy (charts/device-controller) admits only that claim. While
+  # a bot uses the folder, removing the gate keeps that bot from starting.
+  featureGates: [EnableVirtioFsStorageVolumes]
+  # The virtiofsd container of such a VM. KubeVirt's default of 80M is killed on a folder with many files; two bots at the
+  # full teamspace allowance still fit the quota of <teamspace>-vdev with these limits.
+  virtiofsResources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 512Mi}
   # The auto-attached serial console is still available (virtctl console), but its
   # output is not copied into a guest-console-log container. That log would carry
   # cloud-init and bootstrap output into pod logs (readable through any Kubernetes

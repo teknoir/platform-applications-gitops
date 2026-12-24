@@ -217,6 +217,7 @@ tests:
           path: rules
           value:
             - {apiGroups: [""], resources: [secrets], verbs: [get, create, delete]}
+            - {apiGroups: [""], resources: [persistentvolumeclaims], resourceNames: [shared-storage], verbs: [get]}
             - {apiGroups: [kubevirt.io], resources: [virtualmachines], verbs: [get, create, update, delete]}
 
   - it: binds the vdev Role to the controller service account
