@@ -83,7 +83,7 @@ ztna:
 seaweedfs:
   enabled: true
   # Off on the first release of a cluster (only the namespace), on from the second.
-  serverEnabled: false
+  serverEnabled: true
 
 # device-controller settings passed to the device-controller Application as helm parameters (templates/controllers.yaml),
 # teknoir-cloud only (allowlist in the template), so a cherry-pick onto another environment branch passes nothing and

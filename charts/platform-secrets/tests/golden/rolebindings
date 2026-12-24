@@ -1,3 +1,4 @@
 stunner-system Role/platform-secrets ServiceAccount:teknoir-system/platform-secrets
 teknoir-auth Role/platform-secrets ServiceAccount:teknoir-system/platform-secrets
+teknoir-storage Role/platform-secrets ServiceAccount:teknoir-system/platform-secrets
 teknoir-system Role/platform-secrets ServiceAccount:teknoir-system/platform-secrets

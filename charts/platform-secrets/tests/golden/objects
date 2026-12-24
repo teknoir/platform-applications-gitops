@@ -3,8 +3,10 @@ CronJob teknoir-system/platform-secrets-resync
 Job teknoir-system/platform-secrets-ensure
 Role stunner-system/platform-secrets
 Role teknoir-auth/platform-secrets
+Role teknoir-storage/platform-secrets
 Role teknoir-system/platform-secrets
 RoleBinding stunner-system/platform-secrets
 RoleBinding teknoir-auth/platform-secrets
+RoleBinding teknoir-storage/platform-secrets
 RoleBinding teknoir-system/platform-secrets
 ServiceAccount teknoir-system/platform-secrets

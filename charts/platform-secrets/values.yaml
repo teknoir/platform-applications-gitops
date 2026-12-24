@@ -238,6 +238,29 @@ secrets:
       DATA_SOURCE_PASS:
         copyFrom: teknoir-system/backstage-postgres-secrets/POSTGRES_PASSWORD
 
+  # SeaweedFS (charts/seaweedfs, teamspace shared storage). seaweedfs-admin is the S3 and IAM administrator: the server
+  # starts with it and profile-controller makes the teamspaces' buckets with it. seaweedfs-security are the token signing
+  # keys, named as the environment variables SeaweedFS reads; server and mounts must hold the same ones, so after a change
+  # restart seaweedfs-0, seaweedfs-node and seaweedfs-mount together (charts/seaweedfs/README.md, "Restarts").
+  - namespace: teknoir-storage
+    name: seaweedfs-admin
+    keys:
+      accessKey:
+        random: {length: 20, charset: alnum}
+      secretKey:
+        random: {length: 48, charset: alnum}
+  - namespace: teknoir-storage
+    name: seaweedfs-security
+    keys:
+      WEED_JWT_SIGNING_KEY:
+        random: {length: 64, charset: alnum}
+      WEED_JWT_SIGNING_READ_KEY:
+        random: {length: 64, charset: alnum}
+      WEED_JWT_FILER_SIGNING_KEY:
+        random: {length: 64, charset: alnum}
+      WEED_JWT_FILER_SIGNING_READ_KEY:
+        random: {length: 64, charset: alnum}
+
   # STUNner TURN-REST shared secret (charts/stunner, charts/ztna). Rotating it resets every
   # WireGuard tunnel.
   - namespace: stunner-system
