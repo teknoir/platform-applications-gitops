@@ -1,0 +1,55 @@
+{{- if .Values.enabled }}
+# The lock on every teamspace's data. The filer's file gRPC (18888) has no authentication the 4.59 mounts could use
+# (grpc_require_token breaks them), and its HTTP port (8888) serves reads without a key, so only this namespace may reach
+# anything but S3. S3 checks its own signatures. Prove it after a change: README.md, "Checks".
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: seaweedfs
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  # Every pod of the namespace, the CSI driver's too.
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: seaweedfs-s3
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "seaweedfs.selector" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    # Teamspaces (the label profile-controller puts on their namespaces) and profile-controller, which makes the buckets.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: teknoir-profile
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: teknoir-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: profile-controller
+      ports:
+        - {port: 8333, protocol: TCP}
+{{- if .Values.monitoring.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.monitoring.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - {port: 9324, protocol: TCP}
+{{- end }}
+{{- end }}

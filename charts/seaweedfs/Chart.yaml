@@ -1,0 +1,6 @@
+apiVersion: v2
+name: seaweedfs
+description: SeaweedFS object storage and its CSI driver, behind the teamspace shared storage
+type: application
+version: 0.0.1
+appVersion: "4.59"

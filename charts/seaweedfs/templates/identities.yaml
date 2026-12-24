@@ -1,0 +1,13 @@
+{{- if .Values.enabled }}
+# Read with -s3.config. A file, not only the AWS_* variables: SeaweedFS serves everyone when it knows no identity, and with
+# a file named it never does. The references are filled from the environment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: seaweedfs-identities
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+data:
+  identities.json: |
+    {"identities": [{"name": "platform-admin", "credentials": [{"accessKey": "${S3_ADMIN_ACCESS_KEY}", "secretKey": "${S3_ADMIN_SECRET_KEY}"}], "actions": ["Admin"]}]}
+{{- end }}

@@ -1,0 +1,108 @@
+suite: SeaweedFS
+release: {name: seaweedfs, namespace: teknoir-storage}
+tests:
+  - it: renders only the namespace while off, and keeps it for good
+    set: {enabled: false}
+    template: templates/namespace.yaml
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: metadata.name, value: teknoir-storage}
+      - equal: {path: 'metadata.annotations["argocd.argoproj.io/sync-options"]', value: "Prune=false,Delete=false"}
+      - equal: {path: metadata.labels.istio-injection, value: disabled}
+
+  - it: renders no server, driver or volume while off
+    set: {enabled: false}
+    templates: [templates/statefulset.yaml, templates/csi.yaml, templates/volume.yaml, templates/service.yaml, templates/networkpolicy.yaml, templates/identities.yaml, templates/monitoring.yaml]
+    asserts:
+      - hasDocuments: {count: 0}
+
+  - it: opens only S3, only to teamspaces and profile-controller, and metrics to Prometheus
+    set: {enabled: true}
+    template: templates/networkpolicy.yaml
+    documentSelector: {path: metadata.name, value: seaweedfs-s3}
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector: {matchLabels: {app.kubernetes.io/part-of: teknoir-profile}}
+                - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: teknoir-system}}
+                  podSelector: {matchLabels: {app.kubernetes.io/name: profile-controller}}
+              ports: [{port: 8333, protocol: TCP}]
+            - from:
+                - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: teknoir-system}}
+                  podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+              ports: [{port: 9324, protocol: TCP}]
+
+  - it: closes every pod of the namespace to other namespaces
+    set: {enabled: true}
+    template: templates/networkpolicy.yaml
+    documentSelector: {path: metadata.name, value: seaweedfs}
+    asserts:
+      - equal: {path: spec.podSelector, value: {}}
+      - equal: {path: spec.policyTypes, value: [Ingress]}
+      - equal: {path: spec.ingress, value: [{from: [{podSelector: {}}]}]}
+
+  - it: fails closed, keeps keys in our hands and sends no telemetry
+    set: {enabled: true}
+    template: templates/statefulset.yaml
+    asserts:
+      - contains: {path: 'spec.template.spec.containers[0].args', content: "-s3.config=/etc/seaweedfs-identities/identities.json"}
+      - contains: {path: 'spec.template.spec.containers[0].args', content: "-s3.iam.selfServiceRequiresGrant=true"}
+      - contains: {path: 'spec.template.spec.containers[0].args', content: "-master.telemetry=false"}
+      - contains: {path: 'spec.template.spec.containers[0].args', content: "-volume.max=1024"}
+      - contains: {path: 'spec.template.spec.containers[0].envFrom', content: {secretRef: {name: seaweedfs-security}}}
+      - equal: {path: 'spec.template.spec.containers[0].securityContext.runAsUser', value: 1000}
+      - matchRegex: {path: 'spec.template.spec.containers[0].image', pattern: "@sha256:[0-9a-f]{64}$"}
+
+  - it: keeps the data when the Application goes
+    set: {enabled: true}
+    template: templates/volume.yaml
+    documentSelector: {path: kind, value: PersistentVolume}
+    asserts:
+      - equal: {path: 'metadata.annotations["argocd.argoproj.io/sync-options"]', value: "Prune=false,Delete=false"}
+      - equal: {path: spec.persistentVolumeReclaimPolicy, value: Retain}
+      - equal: {path: spec.claimRef.namespace, value: teknoir-storage}
+
+  - it: keeps the claim when the Application goes
+    set: {enabled: true}
+    template: templates/volume.yaml
+    documentSelector: {path: kind, value: PersistentVolumeClaim}
+    asserts:
+      - equal: {path: 'metadata.annotations["argocd.argoproj.io/sync-options"]', value: "Prune=false,Delete=false"}
+
+  - it: never lets the kubelet re-own a folder
+    set: {enabled: true}
+    template: templates/csi.yaml
+    documentSelector: {path: kind, value: CSIDriver}
+    asserts:
+      - equal: {path: spec.fsGroupPolicy, value: None}
+      - equal: {path: spec.attachRequired, value: false}
+
+  - it: gives the driver no Secret of the cluster
+    set: {enabled: true}
+    template: templates/csi.yaml
+    documentSelector: {path: kind, value: ClusterRole}
+    asserts:
+      - equal: {path: rules, value: [{apiGroups: [""], resources: [persistentvolumes, nodes], verbs: [get, list, watch]}]}
+
+  - it: replaces the mount service only by hand
+    set: {enabled: true}
+    template: templates/csi.yaml
+    documentSelector: {path: metadata.name, value: seaweedfs-mount}
+    asserts:
+      - equal: {path: spec.updateStrategy.type, value: OnDelete}
+
+  - it: replaces the node plugin only by hand
+    set: {enabled: true}
+    template: templates/csi.yaml
+    documentSelector: {path: metadata.name, value: seaweedfs-node}
+    asserts:
+      - equal: {path: spec.updateStrategy.type, value: OnDelete}
+
+  - it: puts monitors and rules where the platform Prometheus reads them
+    set: {enabled: true}
+    template: templates/monitoring.yaml
+    asserts:
+      - equal: {path: metadata.namespace, value: teknoir-system}
+      - equal: {path: metadata.labels.release, value: monitoring}

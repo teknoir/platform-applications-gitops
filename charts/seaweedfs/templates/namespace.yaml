@@ -1,0 +1,13 @@
+# Rendered here, not by CreateNamespace: it has to exist before anything else and to stay when the Application goes.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+    # No sidecars: the kubelet, the mounts and the server talk to each other from outside the mesh.
+    istio-injection: disabled
+    # The two CSI DaemonSets mount file systems on the node.
+    pod-security.kubernetes.io/enforce: privileged

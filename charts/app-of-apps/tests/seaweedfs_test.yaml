@@ -1,0 +1,32 @@
+suite: SeaweedFS Application
+templates:
+  - templates/seaweedfs.yaml
+tests:
+  - it: renders the namespace only until serverEnabled
+    set: {project: teknoir-cloud, seaweedfs: {enabled: true, serverEnabled: false}}
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: spec.source.path, value: charts/seaweedfs}
+      - equal: {path: spec.destination.namespace, value: teknoir-storage}
+      - contains: {path: spec.source.helm.parameters, content: {name: enabled, value: "false"}}
+      - notExists: {path: metadata.finalizers}
+
+  - it: turns the server on
+    set: {project: teknoir-cloud, seaweedfs: {enabled: true, serverEnabled: true}}
+    asserts:
+      - contains: {path: spec.source.helm.parameters, content: {name: enabled, value: "true"}}
+
+  - it: renders nothing when off
+    set: {project: teknoir-cloud, seaweedfs.enabled: false}
+    asserts:
+      - hasDocuments: {count: 0}
+
+  - it: renders nothing on production
+    set: {project: teknoir-online, seaweedfs: {enabled: true, serverEnabled: true}}
+    asserts:
+      - hasDocuments: {count: 0}
+
+  - it: renders nothing on the airgapped line
+    set: {project: teknoir-local, seaweedfs: {enabled: true, serverEnabled: true}}
+    asserts:
+      - hasDocuments: {count: 0}
