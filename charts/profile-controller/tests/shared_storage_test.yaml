@@ -1,0 +1,35 @@
+suite: teamspace shared storage settings (env SHARED_STORAGE)
+# The controller refuses unknown fields at start, so these pin the whole JSON. The presets are chosen by app-of-apps
+# (profileController.sharedStorage); the chart alone has none.
+templates:
+  - templates/configmap.yaml
+tests:
+  - it: has no shared storage by default (production, airgapped)
+    asserts:
+      - notExists: {path: data.SHARED_STORAGE}
+
+  - it: SeaweedFS, the bucket and its key made by profile-controller
+    values: [../presets/shared-storage-seaweedfs.yaml]
+    asserts:
+      - equal:
+          path: data.SHARED_STORAGE
+          value: '{"admin":{"secret":"teknoir-storage/seaweedfs-admin"},"bucket":"{namespace}-{domain}","computerVolume":{"attributes":{"collection":"{bucket}","gidMap":"107:1000","path":"/buckets/{bucket}","uidMap":"107:1000"},"driver":"seaweedfs-csi-driver","handle":"{bucket}-computers"},"provisioner":"s3-iam","s3":{"endpoint":"http://seaweedfs.teknoir-storage.svc.cluster.local:8333","region":"us-east-1"},"size":"500Gi","volume":{"attributes":{"collection":"{bucket}","gidMap":"0:1000,100:1000,1000:1000","path":"/buckets/{bucket}","uidMap":"0:1000,1000:1000"},"driver":"seaweedfs-csi-driver","handle":"{bucket}"}}'
+
+  - it: AWS, prepared by Terraform and without a key
+    values: [../presets/shared-storage-aws.yaml]
+    set:
+      config.sharedStorage.teamspaces:
+        demo: {volume: {handle: "s3files:fs-1::fsap-1"}}
+    asserts:
+      - equal:
+          path: data.SHARED_STORAGE
+          value: '{"bucket":"{namespace}-{domain}","provisioner":"none","s3":{"region":"us-east-1"},"teamspaces":{"demo":{"volume":{"handle":"s3files:fs-1::fsap-1"}}},"volume":{"driver":"efs.csi.aws.com"}}'
+
+  - it: Google Cloud, prepared by Terraform with an HMAC key per teamspace
+    values: [../presets/shared-storage-gcp.yaml]
+    set:
+      config.sharedStorage.teamspaces: {demo: {}}
+    asserts:
+      - equal:
+          path: data.SHARED_STORAGE
+          value: '{"bucket":"{namespace}-{domain}","provisioner":"none","s3":{"credentials":{"secret":"teknoir-storage/shared-storage-{namespace}"},"endpoint":"https://storage.googleapis.com","env":{"AWS_REQUEST_CHECKSUM_CALCULATION":"when_required","AWS_RESPONSE_CHECKSUM_VALIDATION":"when_required"},"region":"auto"},"teamspaces":{"demo":{}},"volume":{"driver":"gcsfuse.csi.storage.gke.io","handle":"{bucket}","mountOptions":["uid=1000","gid=1000","file-mode=664","dir-mode=775"]}}'

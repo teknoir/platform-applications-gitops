@@ -90,3 +90,8 @@ data:
   {{- with .Values.config.defaultEditorClusterRole }}
   DEFAULT_EDITOR_CLUSTERROLE: {{ . | toString | quote }}
   {{- end }}
+  {{- /* The object store behind the teamspaces' shared folder (plugin SharedStorage), as JSON. Unset: the portal shows no shared
+  storage. The controller refuses to start with a setting it does not know, so a typo is a failed rollout. */}}
+  {{- with .Values.config.sharedStorage }}
+  SHARED_STORAGE: {{ toJson . | quote }}
+  {{- end }}

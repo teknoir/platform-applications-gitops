@@ -14,7 +14,7 @@ tests:
       - notExists: {path: spec.source.helm.parameters}
       - equal:
           path: spec.source.helm.valueFiles
-          value: [values.yaml, ../../pins/profile-controller.yaml]
+          value: [values.yaml, ../../pins/profile-controller.yaml, presets/shared-storage-seaweedfs.yaml]
 
   - it: treats the string "false" as off (a quoted value or an Argo string parameter)
     set: {project: teknoir-cloud, profileController.pluginGit.enabled: "false"}
@@ -55,7 +55,7 @@ tests:
     asserts:
       - equal:
           path: spec.source.helm.valueFiles
-          value: [values.yaml, ../../pins/profile-controller.yaml]
+          value: [values.yaml, ../../pins/profile-controller.yaml, presets/shared-storage-seaweedfs.yaml]
 
   - it: follows the branch (main) while release is unset
     set: {project: teknoir-cloud, profileController.pluginGit.enabled: true, release: null}
@@ -82,3 +82,25 @@ tests:
     documentSelector: {path: metadata.name, value: notebook-controller}
     asserts:
       - notExists: {path: spec.source.helm.parameters}
+
+  - it: uses no shared storage preset while the value is empty (the rollback)
+    set: {project: teknoir-cloud, profileController.sharedStorage: ""}
+    documentSelector: {path: metadata.name, value: profile-controller}
+    asserts:
+      - equal:
+          path: spec.source.helm.valueFiles
+          value: [values.yaml, ../../pins/profile-controller.yaml]
+
+  - it: uses the preset of another store
+    set: {project: teknoir-cloud, profileController.sharedStorage: aws}
+    documentSelector: {path: metadata.name, value: profile-controller}
+    asserts:
+      - contains:
+          path: spec.source.helm.valueFiles
+          content: presets/shared-storage-aws.yaml
+
+  - it: passes no preset to another environment
+    set: {project: teknoir-online}
+    documentSelector: {path: metadata.name, value: profile-controller}
+    asserts:
+      - notExists: {path: spec.source.helm}

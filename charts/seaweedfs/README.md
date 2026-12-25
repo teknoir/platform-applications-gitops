@@ -48,5 +48,8 @@ Profile's UID (S3 `PutBucketTagging` with the admin key).
 
 ## Turning it off
 
-First turn shared storage off in every teamspace, then `seaweedfs.serverEnabled: false` in `charts/app-of-apps/values.yaml`. The
-namespace, the volume and the data stay.
+1. Turn shared storage off in every teamspace (Services, Volumes) and suspend the bots that use it, until each says **Off**.
+2. In `charts/app-of-apps/values.yaml`: `profileController.sharedStorage: ""`. The portal then shows no shared storage.
+3. `seaweedfs.serverEnabled: false` there. The namespace, the volume and the data stay.
+
+In this order: while a teamspace has a key, profile-controller needs the store to take it back, and reports an error without it.

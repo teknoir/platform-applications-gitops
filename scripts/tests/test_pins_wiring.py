@@ -172,12 +172,18 @@ class PinsWiring(unittest.TestCase):
             if not files:
                 continue
             self.assertEqual(files[0], "values.yaml", name)
-            rest = files[1:]
+            chart = source(app).get("path") or ""
+            # A preset of the chart itself (charts/profile-controller/presets) comes last: a choice of this environment,
+            # not a pin.
+            rest = [f for f in files[1:] if not f.startswith("presets/")]
+            presets = files[1 + len(rest):]
+            for f in presets:
+                self.assertRegex(f, r"^presets/[a-z0-9-]+\.yaml$", name)
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, chart, f)), f"{name}: {f}")
             # The fleet pointers (fleet/README.md) follow the pins files, themselves alphabetical.
             fleet_at = next((i for i, f in enumerate(rest) if f.startswith("../../fleet/")), len(rest))
             pins, fleet = rest[:fleet_at], rest[fleet_at:]
             self.assertEqual(pins, sorted(pins), f"{name}: pins files alphabetical")
-            chart = source(app).get("path") or ""
             for f in pins:
                 self.assertRegex(f, r"^\.\./\.\./pins/[a-z0-9-]+\.yaml$", name)
                 # ArgoCD resolves a value file against the chart in the repository

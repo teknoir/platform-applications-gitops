@@ -38,6 +38,10 @@ spec:
           value: {{ index .Values.parameters "project-id" | quote }}
         - name: DOMAIN
           value: {{ .Values.parameters.domain | quote }}
+        {{- with .Values.sharedStoragePodAnnotations }}
+        - name: SHARED_STORAGE_POD_ANNOTATIONS
+          value: {{ toJson . | quote }}
+        {{- end }}
         image: "{{ .Values.image.repository }}:{{ required "image.tag is pinned in pins/notebook-controller.yaml (Kargo stage pin-notebook-controller)" .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         livenessProbe:

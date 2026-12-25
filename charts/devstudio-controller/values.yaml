@@ -71,3 +71,7 @@ config:
 devstudio:
   image: ""
   imageReplaces: ""
+
+# Annotations for the pods that mount the teamspace's shared folder. Only GKE needs them, where the volume driver runs in the
+# pod: see charts/profile-controller/presets/shared-storage-gcp.yaml.
+sharedStoragePodAnnotations: {}
