@@ -27,7 +27,7 @@ is not there after 10 s is given up ("timeout waiting for mount" in the events o
 |---|---|
 | `seaweedfs-0` | folders stall 30-60 s, then go on; a bot may see one failed write |
 | `seaweedfs-node` pod | none, but it moves the live folders to the `weed` of the current mount image |
-| `seaweedfs-mount` pod | every folder of the node fails for about 20 s; **a bot's folder is dead until the bot is suspended and resumed** |
+| `seaweedfs-mount` pod | every folder of the node fails for 20 to 40 s; **a bot's folder is dead until the bot is suspended and resumed** |
 
 Both DaemonSets are `OnDelete`: a merged image bump does nothing until someone deletes the pods.
 
