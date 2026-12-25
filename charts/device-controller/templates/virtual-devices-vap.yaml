@@ -134,6 +134,9 @@ spec:
       message: "the shared-storage claim of a virtual device is used by the shared-storage filesystem, and only by it"
     - expression: "variables.disks.all(d, type(d) == map && d.?name.orValue('') != 'shared-storage')"
       message: "the shared folder of a virtual device may not be attached as a disk"
+    # KubeVirt takes the name of a dataVolume as the name of a claim, also when there is no such DataVolume.
+    - expression: "variables.volumes.all(v, type(v) == map && (!('dataVolume' in v) || (type(v.dataVolume) == map && v.dataVolume.?name.orValue('') != 'shared-storage')))"
+      message: "the shared folder of a virtual device may not be attached as a dataVolume"
     # accessCredentials (guest agent, injected SSH keys), TPM, launchSecurity (SEV and the like).
     - expression: "size(variables.accessCredentials) == 0"
       message: "spec.accessCredentials is not allowed on a virtual device"

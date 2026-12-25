@@ -279,6 +279,8 @@ both "with the shared claim but no filesystem" "used by the shared-storage files
 both "with the shared filesystem but no claim" "used by the shared-storage filesystem" "$SHAREFS"
 both "with the shared claim as a disk too" "may not be attached as a disk" \
   "$SHAREVOL | $SHAREFS | "'setpath($pod + ["domain","devices","disks"]; (getpath($pod + ["domain","devices","disks"]) // []) + [{"name":"shared-storage","disk":{"bus":"virtio"}}])'
+both "with the shared claim as a dataVolume disk" "may not be attached as a dataVolume" \
+  'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","dataVolume":{"name":"shared-storage"}}]) | setpath($pod + ["domain","devices","disks"]; (getpath($pod + ["domain","devices","disks"]) // []) + [{"name":"extra","disk":{"bus":"virtio"}}])'
 both "with another claim under the shared name" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
   'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"shared-storage","persistentVolumeClaim":{"claimName":"other"}}])'" | $SHAREFS"
 both "with a hotpluggable shared claim" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
