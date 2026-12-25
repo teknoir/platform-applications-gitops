@@ -18,6 +18,12 @@ spec:
       featureGates: {{ toJson . }}
     {{- end }}
     imagePullPolicy: IfNotPresent
+    {{- with .Values.kubevirt.virtiofsResources }}
+    supportContainerResources:
+      - type: virtiofs
+        resources:
+          {{- toYaml . | nindent 10 }}
+    {{- end }}
     {{- if .Values.kubevirt.disableSerialConsoleLog }}
     virtualMachineOptions:
       disableSerialConsoleLog: {}

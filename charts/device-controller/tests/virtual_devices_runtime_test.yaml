@@ -120,8 +120,8 @@ tests:
             limits.cpu: "7"
             requests.memory: 14Gi
             limits.memory: 15Gi
-            requests.storage: 176Gi
-            persistentvolumeclaims: "6"
+            requests.storage: 177Gi
+            persistentvolumeclaims: "7"
             pods: "6"
             count/secrets: "6"
             count/virtualmachines.kubevirt.io: "2"
@@ -176,7 +176,7 @@ tests:
           value: 9Gi
       - equal:
           path: spec.hard["requests.storage"]
-          value: 22Gi
+          value: 23Gi
       - equal:
           path: spec.hard.pods
           value: "9"
@@ -215,7 +215,7 @@ tests:
         documentIndex: 5
       - equal:
           path: spec.hard["requests.storage"]
-          value: 44Gi
+          value: 45Gi
         documentIndex: 5
       - equal:
           path: spec.hard["requests.cpu"]

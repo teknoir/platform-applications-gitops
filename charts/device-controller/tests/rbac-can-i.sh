@@ -144,6 +144,12 @@ many yes "$VDEV_NS" "get create update delete" virtualmachines.kubevirt.io
 many yes "$VDEV_NS" "get list watch" virtualmachineinstances.kubevirt.io services
 many no "$VDEV_NS" "update patch" secrets
 many no "$VDEV_NS" "patch" virtualmachines.kubevirt.io
+# one claim by name (check has no resource names)
+got="$("${K[@]}" auth can-i get persistentvolumeclaims/shared-storage -n "$VDEV_NS" --as="$SA" 2>/dev/null | head -1)"
+total=$((total + 1))
+if [ "$got" = yes ]; then echo "ok        yes  get persistentvolumeclaims/shared-storage ns=$VDEV_NS"
+else fail=$((fail + 1)); echo "MISMATCH  want=yes got=${got:-error}  get persistentvolumeclaims/shared-storage ns=$VDEV_NS"; fi
+many no "$VDEV_NS" "list watch create update patch delete" persistentvolumeclaims
 check "$dv_want" "$VDEV_NS" create datavolumes.cdi.kubevirt.io
 many no "$VDEV_NS" "delete" datavolumes.cdi.kubevirt.io
 many no "$VDEV_NS" "create" pods/exec

@@ -402,6 +402,15 @@ rules:
   - get
   - create
   - delete
+# Is the teamspace's shared folder there to share into a bot's VM? One name, read live (no informer).
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumeclaims
+  resourceNames:
+  - shared-storage
+  verbs:
+  - get
 - apiGroups:
   - kubevirt.io
   resources:

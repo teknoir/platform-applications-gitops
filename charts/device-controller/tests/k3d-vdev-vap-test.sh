@@ -237,7 +237,7 @@ both() { # <description> <message-substring> <jq program using $pod>
 both "with hostDevices" "devices.hostDevices is not allowed" "$HD"
 both "with gpus" "devices.gpus is not allowed" \
   'setpath($pod + ["domain","devices","gpus"]; [{"name":"gpu","deviceName":"pci_0000_01_00_0"}])'
-both "with filesystems" "devices.filesystems is not allowed" \
+both "with another filesystem" "filesystems may only be the teamspace" \
   'setpath($pod + ["domain","devices","filesystems"]; [{"name":"fs","virtiofs":{"pciAddress":"0000:00:1f.1"}}])'
 both "with accessCredentials" "accessCredentials is not allowed" \
   'setpath($pod + ["accessCredentials"]; [{"sshPublicKey":{"source":{"secret":{"secretName":"authkey"}}}}])'
@@ -251,15 +251,15 @@ both "with hugepages" "hugepages is not allowed" \
   'setpath($pod + ["domain","memory","hugepages"]; {"pageSize":"2Mi"})'
 both "with autoattachVSOCK" "autoattachVSOCK is not allowed" \
   'setpath($pod + ["domain","devices","autoattachVSOCK"]; true)'
-both "with a hostDisk volume" "may only be dataVolume or cloudInitNoCloud" \
+both "with a hostDisk volume" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
   'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","hostDisk":{"path":"/var/lib/extra","type":"Disk"}}])'
-both "with a persistentVolumeClaim volume" "may only be dataVolume or cloudInitNoCloud" \
+both "with a persistentVolumeClaim volume" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
   'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","persistentVolumeClaim":{"claimName":"other"}}])'
-both "with a containerDisk volume" "may only be dataVolume or cloudInitNoCloud" \
+both "with a containerDisk volume" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
   'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","containerDisk":{"image":"nginx:latest"}}])'
-both "with a secret volume" "may only be dataVolume or cloudInitNoCloud" \
+both "with a secret volume" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
   'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","secret":{"secretName":"vd-1-cloudinit"}}])'
-both "with a serviceAccount volume" "may only be dataVolume or cloudInitNoCloud" \
+both "with a serviceAccount volume" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
   'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","serviceAccount":{"secretName":"default-token"}}])'
 both "with a bridge interface" "interface may only be masquerade" \
   'setpath($pod + ["domain","devices","interfaces"]; [{"name":"default","bridge":{}}])'
@@ -269,6 +269,26 @@ both "with a lun disk" "disk may only be disk" \
   'setpath($pod + ["domain","devices","disks"]; (getpath($pod + ["domain","devices","disks"]) // []) + [{"name":"lun","lun":{"bus":"scsi"}}])'
 both "with a cdrom disk" "disk may only be disk" \
   'setpath($pod + ["domain","devices","disks"]; (getpath($pod + ["domain","devices","disks"]) // []) + [{"name":"cd","cdrom":{"bus":"sata"}}])'
+
+# the teamspace's shared folder: exactly one claim, as exactly one filesystem, never as a disk
+SHAREVOL='setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"shared-storage","persistentVolumeClaim":{"claimName":"shared-storage"}}])'
+SHAREFS='setpath($pod + ["domain","devices","filesystems"]; [{"name":"shared-storage","virtiofs":{}}])'
+expect allow "VM with the shared folder"  "$(obj vm  v2 vd-share "$NS" "$SHAREVOL | $SHAREFS")"
+expect allow "VMI with the shared folder" "$(obj vmi v2 vd-share "$NS" "$SHAREVOL | $SHAREFS")"
+both "with the shared claim but no filesystem" "used by the shared-storage filesystem" "$SHAREVOL"
+both "with the shared filesystem but no claim" "used by the shared-storage filesystem" "$SHAREFS"
+both "with the shared claim as a disk too" "may not be attached as a disk" \
+  "$SHAREVOL | $SHAREFS | "'setpath($pod + ["domain","devices","disks"]; (getpath($pod + ["domain","devices","disks"]) // []) + [{"name":"shared-storage","disk":{"bus":"virtio"}}])'
+both "with the shared claim as a dataVolume disk" "may not be attached as a dataVolume" \
+  'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"extra","dataVolume":{"name":"shared-storage"}}]) | setpath($pod + ["domain","devices","disks"]; (getpath($pod + ["domain","devices","disks"]) // []) + [{"name":"extra","disk":{"bus":"virtio"}}])'
+both "with another claim under the shared name" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
+  'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"shared-storage","persistentVolumeClaim":{"claimName":"other"}}])'" | $SHAREFS"
+both "with a hotpluggable shared claim" "may only be dataVolume, cloudInitNoCloud or the teamspace" \
+  'setpath($pod + ["volumes"]; (getpath($pod + ["volumes"]) // []) + [{"name":"shared-storage","persistentVolumeClaim":{"claimName":"shared-storage","hotpluggable":true}}])'" | $SHAREFS"
+both "with two filesystems" "filesystems may only be the teamspace" \
+  "$SHAREVOL | "'setpath($pod + ["domain","devices","filesystems"]; [{"name":"shared-storage","virtiofs":{}},{"name":"root","virtiofs":{}}])'
+both "with the root disk as a filesystem" "filesystems may only be the teamspace" \
+  'setpath($pod + ["domain","devices","filesystems"]; [{"name":"root","virtiofs":{}}])'
 
 # hooks.kubevirt.io/hookSidecars: on the VM, in the VM's template (what the VMI inherits) and on the VMI
 HOOKMSG="hookSidecars is not allowed on a virtual device's VirtualMachine or VirtualMachineInstance"

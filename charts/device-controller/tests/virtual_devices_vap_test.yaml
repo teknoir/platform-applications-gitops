@@ -86,19 +86,25 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.validations
-          count: 15
+          count: 18
         documentIndex: 0
       - equal:
           path: spec.validations
           value:
-            - expression: "variables.volumes.all(v, type(v) == map && v.filter(k, k != 'name').all(k, k in ['dataVolume', 'cloudInitNoCloud']))"
-              message: "a virtual device volume may only be dataVolume or cloudInitNoCloud (no hostDisk, persistentVolumeClaim, containerDisk, secret, serviceAccount, configMap, emptyDisk, ephemeral, sysprep or memoryDump volume)"
+            - expression: "variables.volumes.all(v, type(v) == map && v.filter(k, k != 'name').all(k, k in ['dataVolume', 'cloudInitNoCloud'] || (k == 'persistentVolumeClaim' && v.?name.orValue('') == 'shared-storage' && type(v.persistentVolumeClaim) == map && v.persistentVolumeClaim.all(f, f == 'claimName') && v.persistentVolumeClaim.?claimName.orValue('') == 'shared-storage')))"
+              message: "a virtual device volume may only be dataVolume, cloudInitNoCloud or the teamspace's shared folder (persistentVolumeClaim shared-storage, volume name shared-storage); no hostDisk, containerDisk, secret, serviceAccount, configMap, emptyDisk, ephemeral, sysprep or memoryDump volume"
             - expression: "size(variables.hostDevices) == 0"
               message: "spec.domain.devices.hostDevices is not allowed on a virtual device (no host PCI passthrough)"
             - expression: "size(variables.gpus) == 0"
               message: "spec.domain.devices.gpus is not allowed on a virtual device (no GPU passthrough)"
-            - expression: "size(variables.filesystems) == 0"
-              message: "spec.domain.devices.filesystems is not allowed on a virtual device (no host directory shared into the guest)"
+            - expression: "size(variables.filesystems) == 0 || (size(variables.filesystems) == 1 && variables.filesystems.all(f, type(f) == map && f.all(k, k in ['name', 'virtiofs']) && f.?name.orValue('') == 'shared-storage' && 'virtiofs' in f))"
+              message: "spec.domain.devices.filesystems may only be the teamspace's shared folder on a virtual device (one virtiofs filesystem named shared-storage)"
+            - expression: "variables.volumes.exists(v, type(v) == map && 'persistentVolumeClaim' in v) == (size(variables.filesystems) == 1)"
+              message: "the shared-storage claim of a virtual device is used by the shared-storage filesystem, and only by it"
+            - expression: "variables.disks.all(d, type(d) == map && d.?name.orValue('') != 'shared-storage')"
+              message: "the shared folder of a virtual device may not be attached as a disk"
+            - expression: "variables.volumes.all(v, type(v) == map && (!('dataVolume' in v) || (type(v.dataVolume) == map && v.dataVolume.?name.orValue('') != 'shared-storage')))"
+              message: "the shared folder of a virtual device may not be attached as a dataVolume"
             - expression: "size(variables.accessCredentials) == 0"
               message: "spec.accessCredentials is not allowed on a virtual device"
             - expression: "!has(variables.devices.tpm)"

@@ -98,10 +98,11 @@ def main():
     if kv:
         kv = kv[0]
         conf = kv["spec"]["configuration"]
-        check(conf.get("developerConfiguration", {}).get("featureGates", []) == [], "KubeVirt: no feature gates")
-        # virt-operator writes the CR back with omitempty: an empty list would be dropped
-        # and re-applied by Argo CD (k3d e2e, Argo CD v3.5.1).
-        check("developerConfiguration" not in conf, "KubeVirt: no empty developerConfiguration/featureGates (operator drops it, Argo CD would re-apply)")
+        check(conf.get("developerConfiguration") == {"featureGates": ["EnableVirtioFsStorageVolumes"]},
+              "KubeVirt: only the virtiofs gate (a bot's shared folder)")
+        check(conf.get("supportContainerResources") == [{"type": "virtiofs", "resources": {
+            "requests": {"cpu": "10m", "memory": "64Mi"}, "limits": {"cpu": "500m", "memory": "512Mi"}}}],
+              "KubeVirt: virtiofsd has room, within the vdev quota")
         check(conf.get("virtualMachineOptions", {}).get("disableSerialConsoleLog") == {}, "KubeVirt: serial console log disabled")
         check(conf.get("seccompConfiguration") == {"virtualMachineInstanceProfile": {"customProfile": {"runtimeDefaultProfile": True}}},
               "KubeVirt: virt-launcher pods run with the RuntimeDefault seccomp profile (R4)")
