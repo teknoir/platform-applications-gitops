@@ -132,7 +132,7 @@ tests:
           path: spec.rules[0].to[0].operation.paths
           value: ["/api/device/bot", "/api/device/bot/*"]
 
-  - it: gives the bot model proxy Sonnet and Haiku only, with the agent on
+  - it: gives the bot model proxy the newest models and the thinking beta, with the agent on
     template: templates/configmap-app-config.yaml
     set:
       teknoirBots.enabled: true
@@ -140,7 +140,30 @@ tests:
     asserts:
       - matchRegex:
           path: data["app-config.prod-env.yaml"]
-          pattern: 'model:\n\s+defaultModel: claude-sonnet-5-5\n\s+models:\n\s+- claude-sonnet-5-5\n\s+- claude-haiku-5-5\n\s+serverTools:\n\s+- computer_toolset_20260801\n'
+          pattern: 'model:\n\s+betas:\n\s+- thinking-binding-controls-2026-08-01\n\s+defaultModel: claude-sonnet-5-6\n\s+models:\n(\s+- claude-(opus|sonnet|haiku)-[0-9-]+\n)+\s+serverTools:\n\s+- computer_toolset_20260801\n'
+      # The three the council's roles map to, and the one a bot on tnctl v0.9.x still asks for.
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '- claude-opus-5-6\n'
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '- claude-sonnet-5-6\n'
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '- claude-haiku-5-5\n'
+      - matchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '- claude-sonnet-5-5\n'
+
+  - it: never offers Fable or Mythos to a bot
+    template: templates/configmap-app-config.yaml
+    set:
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["app-config.prod-env.yaml"]
+          pattern: '(?i)fable|mythos'
 
   - it: renders no model block with the agent off
     template: templates/configmap-app-config.yaml
