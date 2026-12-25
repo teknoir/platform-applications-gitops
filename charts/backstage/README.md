@@ -92,7 +92,8 @@ env `APP_CONFIG_teknoir_webPush_enabled`. Production and airgapped installs stay
   The same policy refuses a Profile create with `spec.plugins` (an empty list is fine) or `spec.resourceQuotaSpec`, and
   any change to either on an existing Profile: profile-controller writes each plugin's `values` verbatim into the
   teamspace's Helm values and the emqx subchart renders `initContainers`, `extraVolumes` and `containerSecurityContext`
-  from them, which would have been a third way to a privileged pod. The Backstage code writes neither field.
+  from them, which would have been a third way to a privileged pod. The one exception is `spec.enabled` of the plugin
+  `SharedStorage` (the teamspace's shared folder, Services page); the Backstage code writes nothing else of either field.
 
 ## Before shipping the Backstage RBAC change (dropping teknoir-admin)
 

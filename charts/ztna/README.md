@@ -172,8 +172,10 @@ Backstage's service account can write Devices and Users in every teamspace, so R
   `extraVolumes` and `containerSecurityContext` from them (the teamspace has no Pod Security labels). So a Profile create
   or patch with `emqx.initContainers` set privileged plus a hostPath mount would have put a pod on the node. The service
   account may therefore not create a Profile with `spec.plugins` (an empty list is fine) or `spec.resourceQuotaSpec`, and
-  may not change either on an existing Profile; Backstage writes neither (`create_profile.ts` sends only `spec.owner`,
-  the Profile update validator carries over annotations and labels only), so no flow breaks. Everyone else is unaffected. Tested in
+  may not change either on an existing Profile (`create_profile.ts` sends only `spec.owner`, the Profile update validator
+  carries over annotations and labels only). One exception: `spec.enabled` of the plugin `SharedStorage`, which a teamspace
+  admin switches in the portal; that plugin takes no values, and nothing else in the list may change with it. Everyone else is
+  unaffected. Tested in
   `tests/vap-test.sh` (kube-apiserver) and `charts/backstage/tests/k3d-rbac-test.sh` (as the service account).
 - **Remaining risks of a compromised Backstage (accepted, not closed):**
   - it can still change `ztna.teknoir.org/*` and org-tree annotations through the two username exemptions, create
