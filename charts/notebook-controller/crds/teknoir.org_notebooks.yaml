@@ -188,7 +188,6 @@ spec:
             required:
             - conditions
             - containerState
-            - readyReplicas
             type: object
         type: object
     served: true
