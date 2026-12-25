@@ -3,4 +3,4 @@
 # pin-teknoirbot-controller and by scripts/pin-image; do not edit by hand.
 image:
   # required: '<tag>@sha256:<digest>' (scripts/pin-image teknoirbot-controller ...)
-  tag: sha-f8b60dfa@sha256:7e97d7712a3a6f26fc8e264f05118fd7d3efb151fd80e02560903eebcf60b5bf
+  tag: sha-a1aebf87@sha256:70d35eba18002543b8786c160c6710d7eed46991971397ca2e53b74687b62d35
