@@ -90,7 +90,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["app-config.prod-env.yaml"]
-          pattern: '\n\s+models:\n\s+- claude-sonnet-5-5\n\s+- claude-haiku-5-5\n'
+          pattern: '\n\s+models:\n\s+- claude-opus-5-6\n'
       - notMatchRegex:
           path: data["app-config.prod-env.yaml"]
           pattern: 'modelPrefixes'

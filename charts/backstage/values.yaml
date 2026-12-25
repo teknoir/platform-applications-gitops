@@ -127,11 +127,30 @@ teknoirBots:
   agent:
     enabled: false
     # The bot model proxy (app-config teknoir.teknoirBots.agent.model, rendered only with the agent on): TeknoirBots
-    # use Sonnet and Haiku only (Anders, 2026-11-11). The effort cap (at most high) is in the proxy code.
+    # may use every active Claude model except Fable and its restricted twin Mythos (Anders, 2026-12-25). The effort
+    # cap (at most high) is in the proxy code.
     model:
-      defaultModel: claude-sonnet-5-5
-      # An exact allowlist (modelPrefixes is its deprecated alias in the backend).
-      models: [claude-sonnet-5-5, claude-haiku-5-5]
+      # What the proxy's /status reports; the council's roles name their own model.
+      defaultModel: claude-sonnet-5-6
+      # An exact allowlist (modelPrefixes is its deprecated alias in the backend): a new model is added here by PR.
+      # Keep claude-sonnet-5-5 while a bot may still run tnctl v0.9.x, which asks for it by name.
+      models:
+        - claude-opus-5-6
+        - claude-opus-5-5
+        - claude-opus-5
+        - claude-opus-4-8
+        - claude-opus-4-7
+        - claude-opus-4-6
+        - claude-sonnet-5-6
+        - claude-sonnet-5-5
+        - claude-sonnet-5
+        - claude-sonnet-4-6
+        - claude-haiku-5-5
+        - claude-haiku-4-5
+        - claude-haiku-4-5-20251001
+      # anthropic-beta values the proxy forwards. This one lets a client that edits its own history (OpenCode) have
+      # stale thinking blocks dropped instead of a 400, which the 5.6 models otherwise answer.
+      betas: [thinking-binding-controls-2026-08-01]
       # Server-defined tool types the bot model proxy forwards (shared desktop vision, SD-9a).
       serverTools: [computer_toolset_20260801]
   # The TeknoirBot council chat (plans/teknoirbot/council-mvp.md): app-config
