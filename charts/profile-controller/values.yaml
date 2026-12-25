@@ -111,6 +111,19 @@ config:
   # ClusterRole (charts/user-controller, same release). Rollback: revert the change in a PR to main, which Kargo
   # then ships (setting "" only rebinds teknoir-edit, which this change also trims).
   defaultEditorClusterRole: teknoir-workload
+  # The object store behind the folder that the Devstudios, notebooks and TeknoirBots of a teamspace share (plugin SharedStorage,
+  # env SHARED_STORAGE). Empty: no shared storage. Never set it here: presets/shared-storage-<seaweedfs|aws|gcp>.yaml hold it per
+  # kind of store, and app-of-apps value profileController.sharedStorage picks one. Fields:
+  #   bucket          name of a teamspace's bucket. {namespace}, {domain} (dots as dashes) and {bucket} work in every string
+  #   size            only where the volume driver enforces it
+  #   provisioner     s3-iam: profile-controller makes bucket, identity and key over the S3 and IAM API of one endpoint, with the
+  #                   Secret admin.secret (keys accessKey, secretKey). none: Terraform made them; only teamspaces listed under
+  #                   teamspaces can turn it on
+  #   s3              what S3 clients in a workspace get: endpoint, region, credentials.secret (none: workload identity), env
+  #   volume          a static CSI volume: driver, handle, attributes, mountOptions
+  #   computerVolume  the same folder for the computers of TeknoirBots; left out: bots cannot use it
+  #   teamspaces      <namespace>: any of the fields above, for that teamspace only
+  sharedStorage: {}
 
 resources: {}
   # limits:

@@ -1,0 +1,23 @@
+suite: pod annotations for the shared folder's volume driver (env SHARED_STORAGE_POD_ANNOTATIONS)
+templates:
+  - templates/deployment.yaml
+values:
+  - ../../../pins/devstudio-controller.yaml
+tests:
+  - it: has none by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SHARED_STORAGE_POD_ANNOTATIONS}
+          any: true
+
+  - it: passes them as JSON (GKE)
+    set:
+      sharedStoragePodAnnotations:
+        gke-gcsfuse/volumes: "true"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SHARED_STORAGE_POD_ANNOTATIONS
+            value: '{"gke-gcsfuse/volumes":"true"}'

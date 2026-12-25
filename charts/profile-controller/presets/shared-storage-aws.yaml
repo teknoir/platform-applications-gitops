@@ -1,0 +1,24 @@
+# Teamspace shared storage on AWS: S3 buckets, mounted with Amazon S3 Files. NOT TESTED: written from the AWS documentation
+# (December 2026). No environment uses it.
+#
+# Terraform makes, per teamspace, and each teamspace is then listed under teamspaces below:
+#   - a bucket <namespace>-<domain with dashes> with versioning on (S3 Files needs it) and a lifecycle rule for old versions
+#   - an S3 Files file system on it, a mount target per zone, and an access point with user and group 1000
+#   - an EKS Pod Identity association of the ServiceAccount <namespace>/default-editor with a role that may use the objects of
+#     that bucket only: this is what S3 clients in a Devstudio or notebook use, there is no key
+# Once per cluster: the EKS add-on aws-efs-csi-driver 3.0.0 or newer. The mount is made with the node's identity, so a file
+# system policy must allow each access point to that role only.
+# Differences from SeaweedFS: a write reaches the bucket about a minute after the last one, there is no size limit, and
+# TeknoirBots cannot use it yet (no computerVolume).
+config:
+  sharedStorage:
+    bucket: "{namespace}-{domain}"
+    provisioner: none
+    s3:
+      region: us-east-1
+    volume:
+      driver: efs.csi.aws.com
+    teamspaces: {}
+    #  my-teamspace:
+    #    volume:
+    #      handle: "s3files:fs-0123456789abcdef0::fsap-0123456789abcdef0"

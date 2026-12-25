@@ -63,6 +63,10 @@ spec:
         - name: DEVSTUDIO_IMAGE_REPLACES
           value: {{ . | quote }}
         {{- end }}
+        {{- with .Values.sharedStoragePodAnnotations }}
+        - name: SHARED_STORAGE_POD_ANNOTATIONS
+          value: {{ toJson . | quote }}
+        {{- end }}
         ports:
         - containerPort: 8080
           name: metrics

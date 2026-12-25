@@ -1,0 +1,40 @@
+# Teamspace shared storage on Google Cloud: GCS buckets, mounted with Cloud Storage FUSE. NOT TESTED: written from the Google
+# Cloud documentation (December 2026). No environment uses it.
+#
+# Terraform makes, per teamspace, and each teamspace is then listed under teamspaces below:
+#   - a bucket <namespace>-<domain with dashes> with hierarchical namespace (renaming a folder is then one step) and uniform
+#     bucket-level access
+#   - roles/storage.objectUser on that bucket for the ServiceAccount <namespace>/default-editor
+#     (principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<project>.svc.id.goog/subject/ns/<namespace>/sa/default-editor)
+#   - a service account with the same role and an HMAC key, stored as the Secret teknoir-storage/shared-storage-<namespace>
+#     with the keys accessKey and secretKey: the S3 API of GCS takes nothing else
+# Once per cluster: the Cloud Storage FUSE CSI driver, and the pod annotations below in charts/devstudio-controller and
+# charts/notebook-controller (sharedStoragePodAnnotations), because the driver runs inside each pod:
+#   gke-gcsfuse/volumes: "true"
+#   proxy.istio.io/config: '{"holdApplicationUntilProxyStarts": true}'
+#   traffic.sidecar.istio.io/excludeOutboundIPRanges: 169.254.169.254/32
+# Differences from SeaweedFS: no file locks, a file is seen by others when it is closed, changing a file in place writes it
+# again as a whole, there is no size limit, and TeknoirBots cannot use it (the driver cannot serve a VM).
+config:
+  sharedStorage:
+    bucket: "{namespace}-{domain}"
+    provisioner: none
+    s3:
+      endpoint: https://storage.googleapis.com
+      region: auto
+      credentials:
+        secret: "teknoir-storage/shared-storage-{namespace}"
+      env:
+        # Newer AWS SDKs send checksums that GCS does not accept.
+        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    volume:
+      driver: gcsfuse.csi.storage.gke.io
+      handle: "{bucket}"
+      mountOptions:
+        - uid=1000
+        - gid=1000
+        - file-mode=664
+        - dir-mode=775
+    teamspaces: {}
+    #  my-teamspace: {}

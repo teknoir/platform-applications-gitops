@@ -106,6 +106,10 @@ profileController:
   # config.pluginChartVersion, so its plugins return to that published version).
   pluginGit:
     enabled: true
+  # Teamspace shared storage: which charts/profile-controller/presets/shared-storage-<name>.yaml to use. "" is off. Before
+  # turning it off or changing it, turn shared storage off in every teamspace: the controller reports an error for a
+  # teamspace that still has it, because its key would stay valid.
+  sharedStorage: seaweedfs
 
 # CI/CD on the cluster (plans/ci-argo-workflows.md), teknoir-cloud only (allowlist in
 # templates/harbor.yaml): Harbor as the registry (harbor.teknoir.cloud), which staging pulls its

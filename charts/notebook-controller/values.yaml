@@ -38,3 +38,7 @@ parameters:
   POD_LABELS: gcp-cred-secret=user-gcp-sa,gcp-cred-secret-filename=user-gcp-sa.json
   project-id: teknoir
   domain: teknoir.cloud
+
+# Annotations for the pods that mount the teamspace's shared folder. Only GKE needs them, where the volume driver runs in the
+# pod: see charts/profile-controller/presets/shared-storage-gcp.yaml.
+sharedStoragePodAnnotations: {}
