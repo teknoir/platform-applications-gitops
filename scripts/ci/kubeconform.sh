@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Validate the manifests scripts/staging-render.sh wrote (root.yaml, apps/, plugins/) with kubeconform
-# (.github/workflows/ci.yml). The schemas come from the default kubeconform set plus the datreeio CRDs catalog
-# (network); the schema set of pass 2 is what makes that download the only network use besides the schemas.
+# (.github/workflows/ci.yml). The schemas are local files at pinned commits: scripts/ci/kubeconform-schemas.sh fetches
+# them on the first run into $KUBECONFORM_SCHEMAS (default ~/.cache/teknoir-gitops/kubeconform-schemas), and later runs
+# need no network.
 #
 #   kubeconform.sh RENDER_DIR
 #
@@ -9,13 +10,8 @@
 #   pass 2  only the resources of the kargo.akuity.io, argoproj.io and actions.github.com groups (and the items
 #           of a List that belong to them), without -ignore-missing-schemas: those must have one
 #
-# Exit status 1 if either pass fails (the failing pass is printed). Needs kubeconform, python3 and PyYAML.
+# Exit status 1 if either pass fails (the failing pass is printed). Needs kubeconform, python3, PyYAML and git.
 set -euo pipefail
-
-# The datreeio CRDs catalog snapshot the schemas are read from, pinned to a commit so a release validates the same
-# way every time. Bump when a needed CRD appears in the catalog: take a new SHA of
-# https://github.com/datreeio/CRDs-catalog main and change it here only (never a branch again).
-CRDS_CATALOG_REF=04af58d740718c4dc719441bf39fb284c784f4a8
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
@@ -28,9 +24,11 @@ files=()
 while IFS= read -r f; do files+=("$f"); done < <(find "$RENDER" -type f \( -name '*.yaml' -o -name '*.yml' \) | sort)
 [[ ${#files[@]} -gt 0 ]] || { echo "kubeconform: no YAML files under $RENDER" >&2; exit 2; }
 
-KC=(kubeconform -strict -summary -output text -kubernetes-version 1.34.0
-    -schema-location default
-    -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_REF}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json")
+SCHEMAS=${KUBECONFORM_SCHEMAS:-$HOME/.cache/teknoir-gitops/kubeconform-schemas}
+"$(dirname "${BASH_SOURCE[0]}")/kubeconform-schemas.sh" "$SCHEMAS"
+KC=(kubeconform -strict -summary -output text
+    -schema-location "$SCHEMAS/kubernetes/{{.ResourceKind}}{{.KindSuffix}}.json"
+    -schema-location "$SCHEMAS/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json")
 
 rc=0
 echo "kubeconform: pass 1: ${#files[@]} file(s), missing schemas ignored"

@@ -115,6 +115,13 @@ jobs:
       - name: Install kubeconform
         run: scripts/ci/install-kubeconform.sh "$RUNNER_TEMP/bin"
 
+      # Every schema at a pinned commit (scripts/ci/kubeconform-schemas.sh, which fetches them when this misses), so a run
+      # does not depend on GitHub's download limits. A run on main fills the cache for the pull requests.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/teknoir-gitops/kubeconform-schemas
+          key: kubeconform-schemas-${{ hashFiles('scripts/ci/kubeconform-schemas.sh') }}
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: render
@@ -181,6 +188,13 @@ jobs:
 
       - name: Install kubeconform
         run: scripts/ci/install-kubeconform.sh "$RUNNER_TEMP/bin"
+
+      # Every schema at a pinned commit (scripts/ci/kubeconform-schemas.sh, which fetches them when this misses), so a run
+      # does not depend on GitHub's download limits. A run on main fills the cache for the pull requests.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/teknoir-gitops/kubeconform-schemas
+          key: kubeconform-schemas-${{ hashFiles('scripts/ci/kubeconform-schemas.sh') }}
 
       - name: scripts/tests/run.sh
         run: CI=1 bash scripts/tests/run.sh
