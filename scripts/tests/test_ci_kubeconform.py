@@ -1,15 +1,18 @@
 """scripts/ci/kubeconform.sh over tiny render dirs (the kubeconform job of .github/workflows/ci.yml). Needs
-kubeconform on PATH and network for the schemas (the datreeio CRDs catalog); skipped without either."""
+kubeconform on PATH, and network the first time (scripts/ci/kubeconform-schemas.sh keeps the schemas); skipped without."""
 import os
 import shutil
 import subprocess
 import sys
 import unittest
 
+import yaml
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helpers as H  # noqa: E402
 
 SCRIPT = os.path.join(H.SCRIPTS, "ci", "kubeconform.sh")
+SCHEMAS_SCRIPT = os.path.join(H.SCRIPTS, "ci", "kubeconform-schemas.sh")
 
 DEPLOYMENT = """\
 apiVersion: apps/v1
@@ -66,8 +69,8 @@ class Kubeconform(unittest.TestCase):
                 fh.write(text)
         return d
 
-    def run_script(self, render):
-        return subprocess.run(["bash", SCRIPT, render], capture_output=True, text=True)
+    def run_script(self, render, **env):
+        return subprocess.run(["bash", SCRIPT, render], capture_output=True, text=True, env={**os.environ, **env})
 
     def test_a_valid_render_passes(self):
         r = self.run_script(self.render(DEPLOYMENT, APPLICATION))
@@ -88,11 +91,43 @@ class Kubeconform(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("pass 2 FAILED", r.stderr)
 
+    def test_a_later_run_needs_no_network(self):
+        render = self.render(DEPLOYMENT, APPLICATION)
+        self.assertEqual(self.run_script(render).returncode, 0)  # fetches the schemas if they are not there yet
+        r = self.run_script(render, https_proxy="http://127.0.0.1:9", GIT_ALLOW_PROTOCOL="none")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("failed downloading schema", r.stdout + r.stderr)
+
     def test_an_unusable_argument_is_a_usage_error(self):
         r = subprocess.run(["bash", SCRIPT], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
         r = subprocess.run(["bash", SCRIPT, os.path.join(H.tmpdir(), "nope")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
+
+
+class Schemas(unittest.TestCase):
+    def test_a_directory_of_somebody_else_is_never_replaced(self):
+        d = H.tmpdir()
+        mine = os.path.join(d, "mine.txt")
+        with open(mine, "w") as fh:
+            fh.write("keep")
+        r = subprocess.run(["bash", SCHEMAS_SCRIPT, d], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertTrue(os.path.isfile(mine))
+
+    def test_every_job_with_kubeconform_restores_the_schemas(self):
+        with open(os.path.join(os.path.dirname(H.SCRIPTS), ".github", "workflows", "ci.yml")) as fh:
+            jobs = yaml.safe_load(fh)["jobs"]
+        checked = []
+        for name, job in jobs.items():
+            steps = job.get("steps") or []
+            if not any("install-kubeconform.sh" in str(s.get("run")) for s in steps):
+                continue
+            checked.append(name)
+            cache = [s["with"] for s in steps if str(s.get("uses", "")).startswith("actions/cache@")]
+            self.assertEqual([c["path"] for c in cache], ["~/.cache/teknoir-gitops/kubeconform-schemas"], name)
+            self.assertIn("hashFiles('scripts/ci/kubeconform-schemas.sh')", cache[0]["key"], name)
+        self.assertEqual(sorted(checked), ["kubeconform", "scripts-tests"])
 
 
 if __name__ == "__main__":
