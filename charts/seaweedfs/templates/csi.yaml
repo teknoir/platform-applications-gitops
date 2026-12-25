@@ -93,7 +93,9 @@ spec:
         - {name: kubelet-plugins, hostPath: {path: /var/lib/kubelet/plugins, type: Directory}}
         - {name: kubelet-pods, hostPath: {path: /var/lib/kubelet/pods, type: Directory}}
         - {name: dev, hostPath: {path: /dev, type: Directory}}
-        - {name: cache, emptyDir: {}}
+        # In memory. A mount first makes a few small databases here and syncs each; on a busy disk that takes longer than
+        # the 10 s the driver waits, and then no folder can be mounted until the disk calms down. Nothing here is kept.
+        - {name: cache, emptyDir: {medium: Memory, sizeLimit: {{ .Values.csi.cacheSizeLimit }}}}
         - {name: mount-socket, hostPath: {path: /var/lib/seaweedfs-mount, type: DirectoryOrCreate}}
 ---
 apiVersion: apps/v1

@@ -40,8 +40,10 @@ csi:
   mountImage: docker.io/chrislusf/seaweedfs-mount:v1.4.44@sha256:c5010f0c35303673e82a3d067f9a1e154cc47a8db0c64d5d5d375a041ea0a0b0
   registrarImage: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.8.0@sha256:f6717ce72a2615c7fbc746b4068f788e78579c54c43b8716e5ce650d97af2df1
   livenessImage: registry.k8s.io/sig-storage/livenessprobe:v2.10.0@sha256:4dc0b87ccd69f9865b89234d8555d3a614ab0a16ed94a3016ffd27f8106132ce
-  # Read cache on the node's disk and memory limit, per folder.
-  cacheCapacityMB: 1024
+  # Read cache (in memory) and memory limit of a folder. cacheSizeLimit is for all folders of the node together and counts
+  # towards mountResources.limits.memory.
+  cacheCapacityMB: 512
+  cacheSizeLimit: 8Gi
   memoryLimitMB: 1024
   mountResources:
     requests: {cpu: 50m, memory: 256Mi}

@@ -18,6 +18,9 @@ Checks after a change, from a pod in a teamspace (`seaweedfs.teknoir-storage`): 
 18080 and 18333 do not connect. With a teamspace's key: other buckets, `CreateBucket`, `PutBucketPolicy` and
 `CreateAccessKey` are denied.
 
+The mounts' cache is in memory on purpose: on r415's disk an image pull makes a single sync take seconds, and a mount that
+is not there after 10 s is given up ("timeout waiting for mount" in the events of a pod).
+
 ## Restarts
 
 | What | Effect |
