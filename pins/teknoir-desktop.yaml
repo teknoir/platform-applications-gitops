@@ -4,7 +4,7 @@
 # image are built from the same teknoir-desktop commit (same_commit).
 desktop:
   # required when enabled: ghcr.io/teknoir/teknoir-desktop:<tag>@sha256:<digest> (scripts/pin-image teknoir-desktop ...)
-  image: ghcr.io/teknoir/teknoir-desktop:sha-fa0c8dbb@sha256:c04efd7116d1c878c5f7f4e228f48314788b471bc1765dee31463aa7ca9dc2e3
+  image: ghcr.io/teknoir/teknoir-desktop:sha-52ef51c0@sha256:dd3807d6f22ba45b16e6674248197b126b5a9c8cef9f37785c507ce0aea630b5
   agent:
     # The TeknoirBot council image, built by teknoir-desktop image.yml (job council) from main 941e5155 as the sub-image
     # council:sha-<8>: `tnctl council serve` (tnctl v0.3.0-rc.5, cli 8bdae2f: council v2 Stage 1, proto 2, the no-tool
@@ -17,4 +17,4 @@ desktop:
     # before that sha-ca46a99c-council (rc.4), sha-32f6fc91-council (rc.3), sha-bb362914-council (rc.2),
     # and ghcr.io/teknoir/teknoir-desktop:sha-dec806c1-agent.
     # the teknoir-desktop council image (make image-council, with the released tnctl)
-    image: ghcr.io/teknoir/teknoir-desktop/council:sha-fa0c8dbb@sha256:a030c681695d1df8c409b2db85023e0a58809f0ebf53f87a0689d0db5d7dc2c2
+    image: ghcr.io/teknoir/teknoir-desktop/council:sha-52ef51c0@sha256:21de85c8cdb75e64f6af959e8405211e8ea323722f8f6f8e0c16b7e6d905df0b
