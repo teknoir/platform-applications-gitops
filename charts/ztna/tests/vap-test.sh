@@ -748,6 +748,37 @@ iverdict "an editor (not Backstage) replaces the plugins of a Profile" allow "${
 # a patch the way Backstage's update path sends it (merge patch, metadata only) goes through; one that adds a plugin does not
 if out=$(as "${BACKSTAGE_API}" patch profiles.teknoir.org ibpp4 --type merge -p '{"metadata":{"labels":{"x":"y"}}}' 2>&1); then ok "allow  backstage-api merge-patches a label on a Profile"; else bad "label patch denied: $out"; fi
 if out=$(as "${BACKSTAGE_API}" patch profiles.teknoir.org ibpp4 --type merge -p '{"spec":{"plugins":[{"kind":"emqx","apiVersion":"v1","spec":{"values":{"extraVolumes":[{"name":"h","hostPath":{"path":"/"}}]}}}]}}' 2>&1); then bad "plugin patch should be denied"; elif grep -q "ValidatingAdmissionPolicy 'ztna-backstage-identities'" <<<"$out"; then ok "deny  backstage-api merge-patches Profile plugins"; else bad "plugin patch denied, but not by the policy: $out"; fi
+# The one exception: the switch of the plugin SharedStorage (the teamspace's shared folder), and nothing else of it.
+sprof() { # name plugins-json
+  printf '{"apiVersion":"teknoir.org/v1","kind":"Profile","metadata":{"name":"%s"},"spec":{"owner":{"kind":"User","name":"owner@example.com"},"plugins":%s}}' "$1" "$2"
+}
+EMQX='{"kind":"emqx","apiVersion":"v1","spec":{"enabled":true,"values":{"a":"b"}}}'
+SOFF='{"kind":"SharedStorage","spec":{"enabled":false,"description":"d"}}'
+SON='{"kind":"SharedStorage","spec":{"enabled":true,"description":"d"}}'
+sprof ibss "[${EMQX},${SOFF}]" | "${KC[@]}" create -f - >/dev/null || bad "creating the Profile ibss as admin failed"
+shared() { # description want patch-type patch
+  local d=$1 want=$2 t=$3 p=$4 out got
+  out=$(as "${BACKSTAGE_API}" patch profiles.teknoir.org ibss --dry-run=server --type "$t" -p "$p" 2>&1) && got=allow || { grep -q "ValidatingAdmissionPolicy 'ztna-backstage-identities'" <<<"$out" && got=deny || got="other: $out"; }
+  if [[ $got == "$want" ]]; then ok "SharedStorage: $d ($want)"; else bad "SharedStorage: $d: want $want, got $got"; fi
+}
+plugins() { printf '{"spec":{"plugins":%s}}' "$1"; }
+shared "the portal turns it on (its JSON patch)" allow json '[{"op":"test","path":"/spec/plugins/1/kind","value":"SharedStorage"},{"op":"add","path":"/spec/plugins/1/spec/enabled","value":true}]'
+shared "the same as a whole list" allow merge "$(plugins "[${EMQX},${SON}]")"
+shared "a value next to the switch" deny merge "$(plugins "[${EMQX},{\"kind\":\"SharedStorage\",\"spec\":{\"enabled\":true,\"description\":\"d\",\"values\":{\"x\":1}}}]")"
+shared "another version" deny merge "$(plugins "[${EMQX},{\"kind\":\"SharedStorage\",\"spec\":{\"enabled\":true,\"description\":\"d\",\"version\":\"9\"}}]")"
+shared "a changed text" deny merge "$(plugins "[${EMQX},{\"kind\":\"SharedStorage\",\"spec\":{\"enabled\":true,\"description\":\"e\"}}]")"
+shared "a dropped text" deny merge "$(plugins "[${EMQX},{\"kind\":\"SharedStorage\",\"spec\":{\"enabled\":true}}]")"
+shared "a new key beside spec" deny merge "$(plugins "[${EMQX},{\"kind\":\"SharedStorage\",\"apiVersion\":\"v2\",\"spec\":{\"enabled\":true,\"description\":\"d\"}}]")"
+shared "a switch that is no boolean" deny merge "$(plugins "[${EMQX},{\"kind\":\"SharedStorage\",\"spec\":{\"enabled\":\"true\",\"description\":\"d\"}}]")"
+shared "two of them" deny merge "$(plugins "[${EMQX},${SON},${SON}]")"
+shared "the switch together with another plugin's values" deny merge "$(plugins "[{\"kind\":\"emqx\",\"apiVersion\":\"v1\",\"spec\":{\"enabled\":true,\"values\":{\"a\":\"c\"}}},${SON}]")"
+shared "the switch together with another plugin turned off" deny merge "$(plugins "[{\"kind\":\"emqx\",\"apiVersion\":\"v1\",\"spec\":{\"enabled\":false,\"values\":{\"a\":\"b\"}}},${SON}]")"
+shared "another plugin removed" deny merge "$(plugins "[${SON}]")"
+shared "it removed itself" deny merge "$(plugins "[${EMQX}]")"
+shared "the switch together with a quota" deny merge '{"spec":{"plugins":['"${EMQX},${SON}"'],"resourceQuotaSpec":{"hard":{"pods":"1000"}}}}'
+shared "the switch of another plugin" deny json '[{"op":"replace","path":"/spec/plugins/0/spec/enabled","value":false}]'
+# A teamspace that does not have it yet: the portal does not add it.
+if out=$(as "${BACKSTAGE_API}" patch profiles.teknoir.org ibpp4 --type merge --dry-run=server -p "$(plugins "[${SON}]")" 2>&1); then bad "SharedStorage: added to a Profile without it"; elif grep -q "ValidatingAdmissionPolicy 'ztna-backstage-identities'" <<<"$out"; then ok "SharedStorage: added to a Profile without it (deny)"; else bad "SharedStorage: refused, but not by the policy: $out"; fi
 if "${KC[@]}" create -f "${TMP}/i-prof-sa.yaml" >/dev/null 2>&1; then ok "allowed: system:masters creates a Profile owned by a ServiceAccount"; else bad "system:masters Profile create denied"; fi
 
 # --- namespace teardown: DELETE of a policy ConfigMap by anyone while the namespace is Terminating

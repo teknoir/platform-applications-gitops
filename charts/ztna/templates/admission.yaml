@@ -735,6 +735,9 @@ emqx.initContainers set privileged plus a hostPath mount would put a pod on the 
 service account only: a CREATE must carry no (or an empty) spec.plugins and spec.resourceQuotaSpec, and an UPDATE must
 leave both exactly as they were (absent counts as empty, so `plugins: []` on create still passes; the status
 subresource and metadata-only changes such as annotations, labels and finalizers are not affected).
+One exception: an UPDATE may switch `spec.enabled` of the one plugin of kind SharedStorage (the teamspace's shared folder,
+turned on by its own admins in the portal). That plugin has no values, and everything else of it, and of every other plugin,
+must still be as it was.
 What is NOT closed: Backstage can still make any e-mail address, its own included, an owner of a teamspace (that
 is the "create Profiles" right itself; the README lists it). Break-glass as for the other policies.
 */}}
@@ -774,6 +777,22 @@ spec:
     - name: oldPlugins
       expression: >-
         (oldObject != null && has(oldObject.spec) && has(oldObject.spec.plugins)) ? oldObject.spec.plugins : []
+    # The plugin SharedStorage, whose switch the portal may change, and the rest, which it may not (see above).
+    - name: newShared
+      expression: "variables.newPlugins.filter(p, has(p.kind) && p.kind == 'SharedStorage')"
+    - name: oldShared
+      expression: "variables.oldPlugins.filter(p, has(p.kind) && p.kind == 'SharedStorage')"
+    - name: onlySharedSwitch
+      expression: >-
+        variables.newPlugins.filter(p, !(has(p.kind) && p.kind == 'SharedStorage')) ==
+          variables.oldPlugins.filter(p, !(has(p.kind) && p.kind == 'SharedStorage')) &&
+        size(variables.newShared) == 1 && size(variables.oldShared) == 1 &&
+        variables.newShared[0].all(k, k == 'spec' || (k in variables.oldShared[0] && variables.newShared[0][k] == variables.oldShared[0][k])) &&
+        variables.oldShared[0].all(k, k in variables.newShared[0]) &&
+        has(variables.newShared[0].spec) && has(variables.oldShared[0].spec) &&
+        has(variables.newShared[0].spec.enabled) && type(variables.newShared[0].spec.enabled) == bool &&
+        variables.newShared[0].spec.all(k, k == 'enabled' || (k in variables.oldShared[0].spec && variables.newShared[0].spec[k] == variables.oldShared[0].spec[k])) &&
+        variables.oldShared[0].spec.all(k, k in variables.newShared[0].spec)
     - name: newQuota
       expression: >-
         (has(object.spec) && has(object.spec.resourceQuotaSpec)) ? object.spec.resourceQuotaSpec : {}
@@ -794,8 +813,8 @@ spec:
     - expression: >-
         request.resource.resource != 'profiles' ||
         (request.operation == 'CREATE' ? (size(variables.newPlugins) == 0 && size(variables.newQuota) == 0) :
-          (variables.newPlugins == variables.oldPlugins && variables.newQuota == variables.oldQuota))
-      message: "a Profile's spec.plugins and spec.resourceQuotaSpec are not written by the Backstage service account: profile-controller turns plugin values into Helm values of the teamspace, including initContainers and hostPath volumes"
+          ((variables.newPlugins == variables.oldPlugins || variables.onlySharedSwitch) && variables.newQuota == variables.oldQuota))
+      message: "a Profile's spec.plugins and spec.resourceQuotaSpec are not written by the Backstage service account, except enabled of the plugin SharedStorage: profile-controller turns plugin values into Helm values of the teamspace, including initContainers and hostPath volumes"
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1

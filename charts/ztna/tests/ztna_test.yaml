@@ -1547,6 +1547,10 @@ tests:
       - matchRegex:
           path: spec.validations[2].expression
           pattern: "(?s)CREATE.*size\\(variables\\.newPlugins\\) == 0.*size\\(variables\\.newQuota\\) == 0.*variables\\.newPlugins == variables\\.oldPlugins.*variables\\.newQuota == variables\\.oldQuota"
+      # except the switch of the plugin SharedStorage: every other plugin, and every other key of this one, as it was
+      - matchRegex:
+          path: spec.validations[2].expression
+          pattern: "\\(variables\\.newPlugins == variables\\.oldPlugins \\|\\| variables\\.onlySharedSwitch\\) && variables\\.newQuota == variables\\.oldQuota"
       - matchRegex:
           path: spec.validations[2].message
           pattern: "spec\\.plugins"
