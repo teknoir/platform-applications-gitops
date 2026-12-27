@@ -2,6 +2,11 @@
 namespace: teknoir-system
 domain: "teknoir.cloud"
 
+# Who may read the active alerts from Alertmanager (GET api/v2/alerts only): Backstage, for browser notifications to
+# platform admins (plans/webpush/alerts-and-devstudio.md). A values file without this block renders no such policy.
+alertReader:
+  principal: cluster.local/ns/teknoir-system/sa/backstage-api
+
 # Prometheus scraping and calling Alertmanager through the mesh with mTLS (plans/monitoring-mesh-scrape.md).
 # teknoir-system is STRICT mTLS (PeerAuthentication harbor-strict-mtls has no selector) and Prometheus scrapes
 # pod IPs, to which the outbound sidecar cannot apply mTLS. So Prometheus' own sidecar stops intercepting its

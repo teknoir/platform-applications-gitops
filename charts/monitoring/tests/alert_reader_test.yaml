@@ -1,0 +1,32 @@
+suite: Alertmanager alert reader (alertReader)
+# Backstage reads the active alerts for browser notifications and can do nothing else in Alertmanager.
+templates:
+  - templates/authorizationpolicy.yaml
+tests:
+  - it: lets Backstage GET the alerts and nothing else
+    documentSelector: {path: metadata.name, value: alertmanager-allow-alert-reader}
+    asserts:
+      - equal: {path: spec.action, value: ALLOW}
+      - equal:
+          path: spec.selector.matchLabels
+          value: {app.kubernetes.io/name: alertmanager}
+      - equal:
+          path: spec.rules
+          value:
+            - from:
+                - source:
+                    principals: ["cluster.local/ns/teknoir-system/sa/backstage-api"]
+              to:
+                - operation:
+                    methods: ["GET"]
+                    paths: ["/teknoir-system/alertmanager/api/v2/alerts"]
+
+  - it: adds one policy to the four others
+    asserts:
+      - hasDocuments: {count: 5}
+
+  - it: renders no such policy without the block
+    set:
+      alertReader: null
+    asserts:
+      - hasDocuments: {count: 4}

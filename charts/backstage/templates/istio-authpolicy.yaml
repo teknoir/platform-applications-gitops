@@ -45,6 +45,17 @@ spec:
       when:
         - key: request.auth.principal
           notValues: [ "cluster.local/ns/{{ .Values.istio.ingressNamespace }}/sa/{{ .Values.istio.ingressServiceAccount }}" ]
+{{- if and (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled }}
+    # Devstudio notifications (plans/webpush/alerts-and-devstudio.md): a workload of any teamspace, by its service
+    # account, may post here. Backstage reads the teamspace from the same mTLS identity (X-Forwarded-Client-Cert).
+    - from:
+        - source:
+            principals: [ "*/sa/default-editor" ]
+      to:
+        - operation:
+            methods: ["POST"]
+            paths: [ "/api/device/notify" ]
+{{- end }}
 {{- if and (.Values.teknoirBots).enabled ((.Values.teknoirBots).agent).enabled }}
     # TeknoirBot API: the public gateway (tb-api.<domain>:8085, in-cluster only) reaches the bot routes and nothing else.
     - from:
@@ -74,6 +85,29 @@ spec:
       to:
         - operation:
             paths: [ "/api/device/bot", "/api/device/bot/*" ]
+{{- end }}
+
+{{- if and (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled }}
+---
+# Nobody else reaches the notification route, the ingress gateways (allowed on every path above) included. Backstage
+# checks the identity again: Express routes are case-insensitive, Istio paths are not.
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ .Values.name }}-api-notify-deny
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}-api
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals: [ "*/sa/default-editor" ]
+      to:
+        - operation:
+            paths: [ "/api/device/notify", "/api/device/notify/*" ]
 {{- end }}
 
 ---

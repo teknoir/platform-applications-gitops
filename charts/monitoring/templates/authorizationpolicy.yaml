@@ -66,6 +66,31 @@ spec:
               - {{ $promPrincipal | quote }}
 {{- end }}
 
+{{- with (.Values.alertReader).principal }}
+---
+# Backstage polls the active alerts for browser notifications to platform admins (plans/webpush/alerts-and-devstudio.md):
+# one GET path, so it can neither create a silence nor post an alert.
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: alertmanager-allow-alert-reader
+  namespace: {{ $namespace }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - {{ . | quote }}
+      to:
+        - operation:
+            methods: ["GET"]
+            paths: [ "/{{ $namespace }}/alertmanager/api/v2/alerts" ]
+{{- end }}
+
 ---
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy

@@ -1,0 +1,52 @@
+suite: backstage notification route mesh policy (webPush)
+# POST /api/device/notify is for a teamspace's Devstudio only (plans/webpush/alerts-and-devstudio.md section 7).
+templates:
+  - templates/istio-authpolicy.yaml
+
+tests:
+  - it: renders neither the ALLOW rule nor the DENY policy by default
+    asserts:
+      - hasDocuments: {count: 3}
+      - lengthEqual: {path: spec.rules, count: 2}
+        documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+
+  - it: stays off when enabled is a string
+    set:
+      webPush.enabled: "true"
+    asserts:
+      - hasDocuments: {count: 3}
+      - lengthEqual: {path: spec.rules, count: 2}
+        documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+
+  - it: allows a teamspace workload to POST the one route
+    set:
+      webPush.enabled: true
+    documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+    asserts:
+      - contains:
+          path: spec.rules
+          content:
+            from:
+              - source:
+                  principals: ["*/sa/default-editor"]
+            to:
+              - operation:
+                  methods: ["POST"]
+                  paths: ["/api/device/notify"]
+
+  - it: refuses the route to everyone else, the gateways included
+    set:
+      webPush.enabled: true
+    documentSelector: {path: metadata.name, value: backstage-api-notify-deny}
+    asserts:
+      - equal: {path: spec.action, value: DENY}
+      - equal: {path: spec.selector.matchLabels.app, value: backstage-api}
+      - equal:
+          path: spec.rules
+          value:
+            - from:
+                - source:
+                    notPrincipals: ["*/sa/default-editor"]
+              to:
+                - operation:
+                    paths: ["/api/device/notify", "/api/device/notify/*"]
