@@ -2,6 +2,12 @@
 namespace: teknoir-system
 domain: "teknoir.cloud"
 
+# Who may read the active alerts from Alertmanager (GET api/v2/alerts, and nothing else there): Backstage, for browser
+# notifications to platform admins (plans/webpush/alerts-and-devstudio.md). Empty renders no policy; charts/app-of-apps
+# sets it on staging when webPush.enabled.
+alertReader:
+  principal: ""
+
 # Prometheus scraping and calling Alertmanager through the mesh with mTLS (plans/monitoring-mesh-scrape.md).
 # teknoir-system is STRICT mTLS (PeerAuthentication harbor-strict-mtls has no selector) and Prometheus scrapes
 # pod IPs, to which the outbound sidecar cannot apply mTLS. So Prometheus' own sidecar stops intercepting its

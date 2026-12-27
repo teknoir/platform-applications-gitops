@@ -66,6 +66,55 @@ spec:
               - {{ $promPrincipal | quote }}
 {{- end }}
 
+{{- with (.Values.alertReader).principal }}
+---
+# Backstage polls the active alerts for browser notifications to platform admins (plans/webpush/alerts-and-devstudio.md).
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: alertmanager-allow-alert-reader
+  namespace: {{ $namespace }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - {{ . | quote }}
+      to:
+        - operation:
+            methods: ["GET"]
+            paths: [ "/{{ $namespace }}/alertmanager/api/v2/alerts" ]
+
+---
+# And nothing else, so it can neither create a silence nor post an alert. The ALLOW above cannot say that:
+# harbor-allow-internal (charts/harbor) lets every teknoir-system workload reach every pod here. Two operations, so
+# either one is enough to refuse.
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: alertmanager-alert-reader-only-reads
+  namespace: {{ $namespace }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  action: DENY
+  rules:
+    - from:
+        - source:
+            principals:
+              - {{ . | quote }}
+      to:
+        - operation:
+            notMethods: ["GET"]
+        - operation:
+            notPaths: [ "/{{ $namespace }}/alertmanager/api/v2/alerts" ]
+{{- end }}
+
 ---
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy

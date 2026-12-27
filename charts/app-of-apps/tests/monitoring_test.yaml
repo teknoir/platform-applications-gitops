@@ -1,0 +1,26 @@
+suite: monitoring Application (the alert reader follows the Web Push switch)
+templates:
+  - templates/monitoring.yaml
+tests:
+  - it: lets Backstage read the alerts on staging
+    set: {project: teknoir-cloud, webPush: {enabled: true}}
+    asserts:
+      - equal:
+          path: spec.source.helm.parameters
+          value:
+            - {name: alertReader.principal, value: cluster.local/ns/teknoir-system/sa/backstage-api}
+
+  - it: does not when Web Push is off
+    set: {project: teknoir-cloud, webPush: {enabled: false}}
+    asserts:
+      - notExists: {path: spec.source.helm}
+
+  - it: does not on production
+    set: {project: teknoir-online, webPush: {enabled: true}}
+    asserts:
+      - notExists: {path: spec.source.helm}
+
+  - it: does not on airgapped installs
+    set: {project: teknoir-local, webPush: {enabled: true}}
+    asserts:
+      - notExists: {path: spec.source.helm}

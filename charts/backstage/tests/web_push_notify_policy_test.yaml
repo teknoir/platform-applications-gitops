@@ -1,0 +1,68 @@
+suite: backstage notification route mesh policy (webPush)
+# POST /api/device/notify is for a teamspace's own workloads (plans/webpush/alerts-and-devstudio.md section 7).
+templates:
+  - templates/istio-authpolicy.yaml
+
+tests:
+  - it: renders neither the ALLOW rule nor the DENY policy by default
+    asserts: &off
+      - hasDocuments: {count: 3}
+      - lengthEqual: {path: spec.rules, count: 2}
+        documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+
+  - it: stays off without a webPush block (production, airgapped)
+    set:
+      webPush: null
+    asserts: *off
+
+  - it: stays off when enabled is a string
+    set:
+      webPush.enabled: "true"
+    asserts: *off
+
+  - it: adds one rule for the one route, and refuses it to everyone else
+    set:
+      webPush.enabled: true
+    asserts:
+      - hasDocuments: {count: 4}
+      - lengthEqual: {path: spec.rules, count: 3}
+        documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+      - equal:
+          path: spec.rules[2]
+          value:
+            from:
+              - source:
+                  principals: ["*/sa/default-editor"]
+            to:
+              - operation:
+                  methods: ["POST"]
+                  paths: ["/api/device/notify"]
+        documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+      - equal:
+          path: spec
+          value:
+            selector:
+              matchLabels: {app: backstage-api}
+            action: DENY
+            rules:
+              - from:
+                  - source:
+                      notPrincipals: ["*/sa/default-editor"]
+                to:
+                  - operation:
+                      paths: ["/api/device/notify", "/api/device/notify/*"]
+        documentSelector: {path: metadata.name, value: backstage-api-notify-deny}
+
+  - it: renders next to the TeknoirBot API, as on staging
+    set:
+      webPush.enabled: true
+      teknoirBots.enabled: true
+      teknoirBots.agent.enabled: true
+    asserts:
+      - hasDocuments: {count: 5}
+      - lengthEqual: {path: spec.rules, count: 4}
+        documentSelector: {path: metadata.name, value: backstage-api-auth-policy}
+      - equal: {path: spec.action, value: DENY}
+        documentSelector: {path: metadata.name, value: backstage-api-bot-deny}
+      - equal: {path: spec.action, value: DENY}
+        documentSelector: {path: metadata.name, value: backstage-api-notify-deny}
