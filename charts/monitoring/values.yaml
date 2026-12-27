@@ -2,10 +2,11 @@
 namespace: teknoir-system
 domain: "teknoir.cloud"
 
-# Who may read the active alerts from Alertmanager (GET api/v2/alerts only): Backstage, for browser notifications to
-# platform admins (plans/webpush/alerts-and-devstudio.md). A values file without this block renders no such policy.
+# Who may read the active alerts from Alertmanager (GET api/v2/alerts, and nothing else there): Backstage, for browser
+# notifications to platform admins (plans/webpush/alerts-and-devstudio.md). Empty renders no policy; charts/app-of-apps
+# sets it on staging when webPush.enabled.
 alertReader:
-  principal: cluster.local/ns/teknoir-system/sa/backstage-api
+  principal: ""
 
 # Prometheus scraping and calling Alertmanager through the mesh with mTLS (plans/monitoring-mesh-scrape.md).
 # teknoir-system is STRICT mTLS (PeerAuthentication harbor-strict-mtls has no selector) and Prometheus scrapes

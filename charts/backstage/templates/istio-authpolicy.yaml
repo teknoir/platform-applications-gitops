@@ -1,3 +1,4 @@
+{{- $webPushOn := and (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled -}}
 ---
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy
@@ -45,9 +46,10 @@ spec:
       when:
         - key: request.auth.principal
           notValues: [ "cluster.local/ns/{{ .Values.istio.ingressNamespace }}/sa/{{ .Values.istio.ingressServiceAccount }}" ]
-{{- if and (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled }}
-    # Devstudio notifications (plans/webpush/alerts-and-devstudio.md): a workload of any teamspace, by its service
-    # account, may post here. Backstage reads the teamspace from the same mTLS identity (X-Forwarded-Client-Cert).
+{{- if $webPushOn }}
+    # Devstudio notifications (plans/webpush/alerts-and-devstudio.md): any workload running as default-editor, the
+    # service account every teamspace has. Backstage reads which teamspace from the same mTLS identity
+    # (X-Forwarded-Client-Cert), and only that teamspace's members are notified.
     - from:
         - source:
             principals: [ "*/sa/default-editor" ]
@@ -87,10 +89,11 @@ spec:
             paths: [ "/api/device/bot", "/api/device/bot/*" ]
 {{- end }}
 
-{{- if and (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled }}
+{{- if $webPushOn }}
 ---
-# Nobody else reaches the notification route, the ingress gateways (allowed on every path above) included. Backstage
-# checks the identity again: Express routes are case-insensitive, Istio paths are not.
+# Nobody else posts to the notification route: not the main ingress gateway (allowed on every path above), nor the
+# teknoir-system workloads (allowed on every path by harbor-allow-internal, charts/harbor). Istio compares paths by
+# case and Express does not, so /api/device/Notify passes here: Backstage's own check of the identity refuses it.
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy
 metadata:

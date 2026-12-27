@@ -11,6 +11,14 @@ spec:
     path: charts/monitoring
     repoURL: https://github.com/teknoir/platform-applications-gitops
     targetRevision: {{ include "app-of-apps.revision" . }}
+{{- /* Staging only, with the Web Push switch: a cherry-pick onto teknoir-online or teknoir-local renders as before. */}}
+{{- if and (has .Values.project (list "teknoir-cloud")) (kindIs "map" .Values.webPush) (kindIs "bool" (.Values.webPush).enabled) (.Values.webPush).enabled }}
+    helm:
+      parameters:
+        # Backstage reads the active alerts for browser notifications to platform admins (charts/monitoring alertReader).
+        - name: alertReader.principal
+          value: cluster.local/ns/teknoir-system/sa/backstage-api
+{{- end }}
   project: {{ .Values.project }}
   syncPolicy:
     syncOptions:
