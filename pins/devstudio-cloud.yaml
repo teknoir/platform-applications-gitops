@@ -3,4 +3,4 @@
 # stage pin-devstudio-cloud and by scripts/pin-image; do not edit by hand.
 # devstudio-cloud main b9ca6074 (CI-only after 63662e5f, the digest staging ran as :latest), CI v4 P6.6 2026-11-25.
 devstudio:
-  image: harbor.teknoir.cloud/teknoir/devstudio-cloud:sha-b9ca6074@sha256:2cfc71858bef67e267e3fc8cfaa9fc6b73cf8789a51fd7649a02e6643e36b110
+  image: harbor.teknoir.cloud/teknoir/devstudio-cloud:sha-7fc5c441@sha256:9b77e256d102767d83f2f5932d806c1fcbf105c44f7cf9af309be0f77f46a9c0
