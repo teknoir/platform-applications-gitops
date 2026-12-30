@@ -352,6 +352,35 @@ platformDeviceApplicationSets:
         demo: kitti
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
+  # Use-case fleets (plans/robot-types-fleets-channels/p2/contract.md): priority 200 (the use-case band).
+  # This pair runs in parallel with demo-humanoid and demo-kitti only during the migration; keep repo_url,
+  # path and revision byte-identical to demo-* so device-controller deduplicates them during the hand-over,
+  # and remove demo-* once vision-station-01 runs on fleet.teknoir.org/use-case.
+  - name: use-humanoid
+    namespace: teknoir-demo
+    priority: 200
+    annotations:
+      teknoir.org/display-name: "Isaac Sim humanoid"
+      teknoir.org/description: "A humanoid patrols a warehouse in the Isaac Sim simulator, with its cameras"
+    selector:
+      matchLabels:
+        fleet.teknoir.org/use-case: humanoid
+        capability.teknoir.org/nvidia-rtx: "true"
+        capability.teknoir.org/ros: "true"
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+  - name: use-kitti
+    namespace: teknoir-demo
+    priority: 200
+    annotations:
+      teknoir.org/display-name: "KITTI rosbag replay"
+      teknoir.org/description: "A recorded KITTI drive replayed as live ROS topics and stereo video"
+    selector:
+      matchLabels:
+        fleet.teknoir.org/use-case: kitti
+        capability.teknoir.org/ros: "true"
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -545,8 +574,11 @@ platformRobots:
   - name: vision-station-01
     namespace: teknoir-demo
     # Delegated to people / the fleet API (teknoir.org/user-labels); never set in labels below.
+    # Both demo and fleet.teknoir.org/use-case are delegated only during the P2 migration
+    # (plans/robot-types-fleets-channels/p2/contract.md).
     userLabels:
       - demo
+      - fleet.teknoir.org/use-case
     labels:
       teknoir.org/hw-class: nvidia-rtx
       site: karlstad

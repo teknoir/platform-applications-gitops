@@ -482,5 +482,107 @@ class PinPullRequestTest(unittest.TestCase):
         self.assertEqual(codes(f, "error"), ["release-invalid"])
 
 
+class DasBands(unittest.TestCase):
+    """DeviceApplicationSet selector and priority-band guards (check_das_bands)."""
+
+    @staticmethod
+    def das(selector, priority=None, name="d", ns="teknoir-demo", api="teknoir.org/v1"):
+        spec = {
+            "selector": selector,
+            "applications": [{"repo_url": "https://github.com/teknoir/x", "path": "p", "revision": SHA}],
+        }
+        if priority is not None:
+            spec["priority"] = priority
+        meta = {"name": name}
+        if ns:
+            meta["namespace"] = ns
+        return ("d.yaml", {"apiVersion": api, "kind": "DeviceApplicationSet", "metadata": meta, "spec": spec})
+
+    def test_use_case_at_priority_200_passes(self):
+        doc = self.das({"matchLabels": {"fleet.teknoir.org/use-case": "kitti", "capability.teknoir.org/ros": "true"}}, priority=200)
+        self.assertEqual(CP.check_das_bands([doc]), [])
+
+    def test_use_case_in_match_expressions_at_priority_200_passes(self):
+        doc = self.das({"matchExpressions": [{"key": "fleet.teknoir.org/use-case", "operator": "In", "values": ["kitti"]}]}, priority=200)
+        self.assertEqual(CP.check_das_bands([doc]), [])
+
+    def test_use_case_without_priority_200_fails(self):
+        for prio in (None, 0, 300, True):
+            f = CP.check_das_bands([self.das({"matchLabels": {"fleet.teknoir.org/use-case": "kitti"}}, priority=prio)])
+            self.assertEqual(codes(f, "error"), ["das-priority-band"], prio)
+        expr_doc = self.das({"matchExpressions": [{"key": "fleet.teknoir.org/use-case", "operator": "Exists"}]}, priority=None)
+        self.assertEqual(codes(CP.check_das_bands([expr_doc]), "error"), ["das-priority-band"])
+
+    def test_station_at_priority_300_passes(self):
+        doc = self.das({"matchLabels": {"fleet.teknoir.org/station": "pick"}}, priority=300)
+        self.assertEqual(CP.check_das_bands([doc]), [])
+
+    def test_station_in_match_expressions_at_priority_300_passes(self):
+        doc = self.das({"matchExpressions": [{"key": "fleet.teknoir.org/station", "operator": "In", "values": ["pick"]}]}, priority=300)
+        self.assertEqual(CP.check_das_bands([doc]), [])
+
+    def test_station_without_priority_300_fails(self):
+        for prio in (None, 0, 200):
+            f = CP.check_das_bands([self.das({"matchLabels": {"fleet.teknoir.org/station": "pick"}}, priority=prio)])
+            self.assertEqual(codes(f, "error"), ["das-priority-band"], prio)
+        expr_doc = self.das({"matchExpressions": [{"key": "fleet.teknoir.org/station", "operator": "In", "values": ["pick"]}]}, priority=200)
+        self.assertEqual(codes(CP.check_das_bands([expr_doc]), "error"), ["das-priority-band"])
+
+    def test_channel_selector_in_match_labels_and_match_expressions_fails(self):
+        ml_doc = self.das({"matchLabels": {"release.teknoir.org/channel": "canary"}})
+        me_doc = self.das({"matchExpressions": [{"key": "release.teknoir.org/channel", "operator": "Exists"}]})
+        for doc in (ml_doc, me_doc):
+            f = CP.check_das_bands([doc])
+            self.assertEqual(codes(f, "error"), ["das-channel-selector"])
+
+    def test_selector_naming_both_use_case_and_station_fails(self):
+        both_ml = self.das({"matchLabels": {"fleet.teknoir.org/use-case": "kitti", "fleet.teknoir.org/station": "pick"}}, priority=200)
+        mixed = self.das({
+            "matchLabels": {"fleet.teknoir.org/use-case": "kitti"},
+            "matchExpressions": [{"key": "fleet.teknoir.org/station", "operator": "In", "values": ["pick"]}],
+        }, priority=300)
+        for doc in (both_ml, mixed):
+            f = CP.check_das_bands([doc])
+            self.assertEqual(codes(f, "error"), ["das-assignment-keys"])
+
+    def test_non_assignment_and_other_groups_pass(self):
+        docs = [
+            self.das({"matchLabels": {"ring": "early"}}, priority=10),
+            self.das({"matchLabels": {"demo": "kitti"}}),
+            self.das({"matchLabels": {"release.teknoir.org/channel": "canary"}}, api="other.io/v1"),
+        ]
+        self.assertEqual(CP.check_das_bands(docs), [])
+
+    def test_lint_reports_das_band_errors(self):
+        f = CP.lint([self.das({"matchLabels": {"fleet.teknoir.org/use-case": "kitti"}}, priority=0)],
+                    policy=policy(), release=None, project="teknoir-cloud", repo_root=None, today=TODAY)
+        self.assertEqual(codes(f, "error"), ["das-priority-band"])
+
+    @unittest.skipUnless(shutil.which("helm"), "helm not installed")
+    def test_shipped_device_controller_values_pass(self):
+        root = os.path.dirname(H.SCRIPTS)
+        chart = os.path.join(root, "charts", "device-controller")
+        cmd = [
+            "helm", "template", "device-controller", chart,
+            "-s", "templates/platform-device-application-sets.yaml",
+            "-f", os.path.join(root, "pins", "device-controller.yaml"),
+            "-f", os.path.join(root, "pins", "teknoir-desktop.yaml"),
+            "-f", os.path.join(root, "pins", "web-terminal.yaml"),
+            "-f", os.path.join(root, "pins", "wg-tunnel.yaml"),
+            "-f", os.path.join(root, "fleet", "jetson-orin.yaml"),
+            "-f", os.path.join(root, "fleet", "nvidia-rtx.yaml"),
+            "-f", os.path.join(root, "fleet", "raspberry-pi.yaml"),
+        ]
+        out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+        d = H.tmpdir()
+        with open(os.path.join(d, "das.yaml"), "w") as fh:
+            fh.write(out)
+        docs = CP.load_docs([d])
+        names = [doc["metadata"]["name"] for _, doc in docs if doc.get("kind") == "DeviceApplicationSet"]
+        self.assertIn("use-humanoid", names)
+        self.assertIn("use-kitti", names)
+        self.assertEqual(CP.check_das_bands(docs), [])
+
+
 if __name__ == "__main__":
     unittest.main()
