@@ -8,6 +8,13 @@ RobotTypes: device-controller copies every Robot label onto its Device (robot_co
 and the Devices are not managed by git. Removing an entry later leaves the Robot in the cluster and the
 Application OutOfSync (Prune=false): delete the object by hand in the same window as the removal PR.
 */ -}}
+{{- $delegatableReserved := list "fleet.teknoir.org/use-case" "fleet.teknoir.org/station" "release.teknoir.org/channel" }}
+{{- $typesByNs := dict }}
+{{- range .Values.platformRobotTypes }}
+  {{- if and .namespace .name }}
+    {{- $_ := set $typesByNs (printf "%s/%s" .namespace .name) true }}
+  {{- end }}
+{{- end }}
 {{- range .Values.platformRobots }}
 {{- $robot := . }}
 ---
@@ -31,7 +38,7 @@ metadata:
         {{- $namePart := last $parts }}
         {{- if gt (len $namePart) 63 }}{{ fail (printf "platformRobots[].userLabels key %q name segment exceeds 63 characters" $ks) }}{{ end }}
         {{- if and (eq (len $parts) 2) (gt (len (first $parts)) 253) }}{{ fail (printf "platformRobots[].userLabels key %q prefix exceeds 253 characters" $ks) }}{{ end }}
-        {{- if or (and (eq (len $parts) 2) (regexMatch "(^|\\.)(teknoir\\.org|kubernetes\\.io|k8s\\.io)$" (first $parts))) (eq $ks "hardware") (eq $ks "teknoir") }}{{ fail (printf "platformRobots[].userLabels key %q is reserved for the platform" $ks) }}{{ end }}
+        {{- if and (not (has $ks $delegatableReserved)) (or (and (eq (len $parts) 2) (regexMatch "(^|\\.)(teknoir\\.org|kubernetes\\.io|k8s\\.io)$" (first $parts))) (eq $ks "hardware") (eq $ks "teknoir")) }}{{ fail (printf "platformRobots[].userLabels key %q is reserved for the platform" $ks) }}{{ end }}
         {{- if and $robot.labels (hasKey $robot.labels $ks) }}{{ fail (printf "platformRobots[].userLabels key %q is also set in labels: ArgoCD would revert UI edits" $ks) }}{{ end }}
         {{- if hasKey $seen $ks }}{{ fail (printf "platformRobots[].userLabels contains duplicate key %q" $ks) }}{{ end }}
         {{- $_ := set $seen $ks true }}
@@ -43,9 +50,16 @@ metadata:
     {{- toYaml $ann | nindent 4 }}
   {{- with .labels }}
   {{- if hasKey . "teknoir.org/managed-by" }}{{ fail "platformRobots[].labels must not set teknoir.org/managed-by: device-controller copies Robot labels onto the Device; the marker is an annotation" }}{{ end }}
+  {{- range $lk, $_ := . }}
+    {{- if hasPrefix "capability.teknoir.org/" $lk }}{{ fail (printf "platformRobots[%s].labels must not set %s: capabilities come from the robot type" $robot.name $lk) }}{{ end }}
+  {{- end }}
   labels:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  {{- required "platformRobots[].spec is required" .spec | toYaml | nindent 2 }}
+  {{- $spec := required "platformRobots[].spec is required" .spec }}
+  {{- $type := "" }}
+  {{- if kindIs "map" $spec }}{{- $type = default "" (index $spec "type") }}{{- end }}
+  {{- if not (hasKey $typesByNs (printf "%s/%s" .namespace $type)) }}{{ fail (printf "platformRobots[%s]: spec.type %q is not in platformRobotTypes of namespace %s" .name $type .namespace) }}{{ end }}
+  {{- $spec | toYaml | nindent 2 }}
 {{- end }}

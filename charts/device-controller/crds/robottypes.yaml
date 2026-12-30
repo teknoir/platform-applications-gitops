@@ -93,9 +93,13 @@ spec:
                 type: array
               capabilities:
                 description: |-
-                  Capabilities are advisory tags such as camera or navigation. The UI uses
-                  them to decide which panels to show.
+                  Capabilities are what every robot of the type can do or has, for example
+                  ros or nvidia-rtx. Each entry becomes the Device label
+                  capability.teknoir.org/<name>: "true" on every robot of the type, and
+                  fleets can require it.
                 items:
+                  maxLength: 63
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                   type: string
                 type: array
               description:

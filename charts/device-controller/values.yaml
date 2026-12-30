@@ -390,6 +390,8 @@ platformDeviceApplicationSets:
 # annotations, and spec (copied verbatim). Every applications[].revision is a 40-hex commit (CI v4 P8.1).
 # Transcribed from the hand-applied objects in teknoir-demo on 2026-11-25 (CI v4 P8.1), with branch revisions
 # replaced by the commit they pointed at: main -> b3546591 (the devstudio 0.1.0 merge), nextgen -> 1ea24b5f.
+# Each entry in spec.capabilities becomes the Device label capability.teknoir.org/<name>="true" on every robot of
+# the type; a fleet may require it, and removing a capability makes such a fleet leave every robot of the type.
 platformRobotTypes:
   - name: mobile-robot
     namespace: teknoir-demo
@@ -409,6 +411,7 @@ platformRobotTypes:
         - nvr
         - navigation
         - io
+        - jetson-orin
       description: Jetson for perception and the NVR, plus a Raspberry Pi for sensors and control
       displayName: Mobile robot
       nodes:
@@ -434,6 +437,7 @@ platformRobotTypes:
       capabilities:
         - sensors
         - io
+        - raspberry-pi
       description: Single Raspberry Pi with sensors and cameras
       displayName: Sensor unit
       nodes:
@@ -458,6 +462,8 @@ platformRobotTypes:
         - vision
         - nvr
         - recording
+        - nvidia-rtx
+        - ros
       description: Fixed station that runs vision models and records cameras (NVR) on an NVIDIA GPU
       displayName: Vision station
       nodes:
@@ -482,6 +488,7 @@ platformRobotTypes:
         - vision
         - nvr
         - recording
+        - jetson-orin
       description: Fixed station that runs vision models and records cameras (NVR) on a Jetson AGX Orin
       displayName: Vision station (Jetson)
       nodes:

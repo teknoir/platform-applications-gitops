@@ -93,6 +93,7 @@ tests:
       - templates/platform-robot-types.yaml
     set:
       platformRobotTypes: []
+      platformRobots: []
     asserts:
       - hasDocuments: {count: 0}
 
@@ -400,6 +401,7 @@ tests:
             displayName: D
             applications:
               - {repo_url: "https://github.com/teknoir/x", path: p, revision: 0123456789abcdef0123456789abcdef01234567}
+      platformRobots: []
     documentSelector:
       path: metadata.name
       value: rt
@@ -426,6 +428,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -474,6 +478,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - {name: r1, namespace: ns, labels: {teknoir.org/managed-by: gitops}, spec: {type: rt}}
     asserts:
@@ -486,6 +492,7 @@ tests:
       platformRobotTypes:
         - name: rt
           spec: {displayName: D}
+      platformRobots: []
     asserts:
       - failedTemplate:
           errorPattern: "platformRobotTypes\\[\\]\\.namespace is required"
@@ -505,6 +512,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -527,6 +536,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -541,6 +552,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -555,6 +568,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -568,6 +583,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -581,6 +598,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -594,6 +613,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -608,6 +629,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -621,6 +644,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -634,6 +659,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -647,6 +674,8 @@ tests:
     templates:
       - templates/platform-robots.yaml
     set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
       platformRobots:
         - name: r1
           namespace: ns
@@ -655,3 +684,172 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "exceeds 63 characters"
+
+  - it: fails when a Robot spec.type is not in platformRobotTypes
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          spec: {type: unknown}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'platformRobots\[r1\]: spec\.type "unknown" is not in platformRobotTypes of namespace ns'
+
+  - it: fails when a Robot spec.type exists only in another namespace
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: other-ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'platformRobots\[r1\]: spec\.type "rt" is not in platformRobotTypes of namespace ns'
+
+  - it: renders all four shipped Robots against the shipped RobotTypes
+    templates:
+      - templates/platform-robots.yaml
+    asserts:
+      - hasDocuments: {count: 4}
+      - matchRegex:
+          path: metadata.name
+          pattern: '^(mobile-01|sensor-unit-01|vision-station-01|vision-station-02)$'
+
+  - it: allows delegating each of the three reserved assignment keys in userLabels
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels:
+            - fleet.teknoir.org/use-case
+            - fleet.teknoir.org/station
+            - release.teknoir.org/channel
+          spec: {type: rt}
+    documentSelector: {path: metadata.name, value: r1}
+    asserts:
+      - equal:
+          path: metadata.annotations["teknoir.org/user-labels"]
+          value: "fleet.teknoir.org/use-case,fleet.teknoir.org/station,release.teknoir.org/channel"
+
+  - it: fails when userLabels includes fleet.teknoir.org/other
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [fleet.teknoir.org/other]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "reserved for the platform"
+
+  - it: fails when userLabels includes teknoir.org/fleet
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [teknoir.org/fleet]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "reserved for the platform"
+
+  - it: fails when userLabels includes capability.teknoir.org/nvidia-rtx
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [capability.teknoir.org/nvidia-rtx]
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "reserved for the platform"
+
+  - it: fails when a delegated assignment key is also set in labels
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          userLabels: [fleet.teknoir.org/use-case]
+          labels: {fleet.teknoir.org/use-case: kitti}
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: "also set in labels"
+
+  - it: fails when Robot labels set a capability.teknoir.org/ key
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: D}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          labels: {capability.teknoir.org/nvidia-rtx: "true"}
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'platformRobots\[r1\]\.labels must not set capability\.teknoir\.org/nvidia-rtx: capabilities come from the robot type'
+
+  - it: renders the exact capability list for mobile-robot
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: mobile-robot}
+    asserts:
+      - equal:
+          path: spec.capabilities
+          value: [vision, nvr, navigation, io, jetson-orin]
+
+  - it: renders the exact capability list for sensor-unit
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: sensor-unit}
+    asserts:
+      - equal:
+          path: spec.capabilities
+          value: [sensors, io, raspberry-pi]
+
+  - it: renders the exact capability list for vision-station
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: vision-station}
+    asserts:
+      - equal:
+          path: spec.capabilities
+          value: [vision, nvr, recording, nvidia-rtx, ros]
+
+  - it: renders the exact capability list for vision-station-jetson
+    templates:
+      - templates/platform-robot-types.yaml
+    documentSelector: {path: metadata.name, value: vision-station-jetson}
+    asserts:
+      - equal:
+          path: spec.capabilities
+          value: [vision, nvr, recording, jetson-orin]
