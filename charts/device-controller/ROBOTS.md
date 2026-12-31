@@ -20,7 +20,9 @@
 Rollout rules for moving the pair (the full round and checks are described in the `teknoir-demo-gitops` README):
 
 1. Move `early` only while **no robot is on early** (wait for the verified release before switching the first robot).
-2. Switch robots to `early` one at a time via `release.teknoir.org/channel=early`.
+2. Put robots on `early` one at a time — on the robot's page in Backstage (Release channel) or through the fleet API
+   `PUT <teamspace>/robots/<name>/assignment/channel` (`{"value": "early", "expected": null}`; back to `stable` with
+   `{"value": null, "expected": "early"}`), which sets or clears `release.teknoir.org/channel`.
 3. Move `stable` (forward or back) only to a commit that every robot the move changes already runs on `early`.
 4. Return the robots to `stable` before the next round.
 
@@ -60,19 +62,23 @@ rendered DeviceApplicationSet (`matchLabels` and `matchExpressions`).
 
 Because staging `platformRobots` are GitOps-managed (`teknoir.org/managed-by: gitops`), the fleet API refuses
 UI edits by default. To allow people to switch a robot's use case or release channel from the robot page (or
-`PUT .../assignment/<kind>`) without fighting ArgoCD, declare `userLabels` on that robot in
-`charts/device-controller/values.yaml`. For example, `vision-station-01` delegates `fleet.teknoir.org/use-case`:
+`PUT <teamspace>/robots/<name>/assignment/use-case` and `PUT <teamspace>/robots/<name>/assignment/channel`) without
+fighting ArgoCD, declare `userLabels` on that robot in `charts/device-controller/values.yaml`. All four demo robots
+(`mobile-01`, `sensor-unit-01`, `vision-station-01`, `vision-station-02`) delegate `release.teknoir.org/channel`, and
+`vision-station-01` also delegates `fleet.teknoir.org/use-case`:
 
 ```yaml
 platformRobots:
   - name: vision-station-01
-    userLabels: [fleet.teknoir.org/use-case]
+    userLabels:
+      - fleet.teknoir.org/use-case
+      - release.teknoir.org/channel
     labels: {teknoir.org/hw-class: nvidia-rtx, site: karlstad, ring: dev}
 ```
 
-`templates/platform-robots.yaml` renders `teknoir.org/user-labels: fleet.teknoir.org/use-case` and fails template
-rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved key/prefix
-(`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Three exact assignment keys may be delegated in
+`templates/platform-robots.yaml` renders `teknoir.org/user-labels: fleet.teknoir.org/use-case,release.teknoir.org/channel`
+and fails template rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved
+key/prefix (`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Three exact assignment keys may be delegated in
 `userLabels` even though their domains are reserved: `fleet.teknoir.org/use-case`, `fleet.teknoir.org/station`,
 and `release.teknoir.org/channel`. Any other reserved key — including other `fleet.teknoir.org/*` keys and
 `capability.teknoir.org/*` (which come from the robot type and may never be delegated or set in Robot `.labels`) —

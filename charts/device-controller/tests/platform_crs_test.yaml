@@ -128,8 +128,10 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+            - path: types/vision
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
   - it: renders ring-early with priority 10 on the robots labelled ring=early, from the demoGitops pair
     templates:
@@ -142,8 +144,10 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/ring-early
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
   - it: gives vision-station types/vision then types/ros-demo from the demoGitops pair
     templates:
@@ -153,10 +157,14 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-            - {path: types/ros-demo, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
-      - notExists: {path: 'spec.applications[1].channels'}
+            - path: types/vision
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
+            - path: types/ros-demo
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
   - it: renders use-humanoid at priority 200 for fleet.teknoir.org/use-case=humanoid with RTX and ROS capabilities
     templates:
@@ -177,8 +185,10 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/demo-humanoid
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
   - it: renders use-kitti at priority 200 for fleet.teknoir.org/use-case=kitti with ROS capability
     templates:
@@ -198,8 +208,10 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/demo-kitti
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
   - it: renders ring-dev on the robots labelled ring=dev, without node_role or priority, from the demoGitops pair
     templates:
@@ -211,10 +223,12 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/ring-dev
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
-  - it: puts vision-station-01 in the development ring and delegates fleet.teknoir.org/use-case (P2)
+  - it: puts vision-station-01 in the development ring and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
@@ -222,7 +236,8 @@ tests:
       - equal: {path: 'metadata.labels.ring', value: dev}
       - notExists: {path: 'metadata.labels.demo'}
       - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
-      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case"}
+      - notExists: {path: 'metadata.labels["release.teknoir.org/channel"]'}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case,release.teknoir.org/channel"}
 
   - it: puts mobile-01 in the development ring
     templates:
@@ -239,8 +254,10 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {path: types/sensor-unit, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+            - path: types/sensor-unit
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+              channels: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}
 
   - it: gives mobile-robot types/vision, then types/mobile-robot, from the demoGitops pair
     templates:
@@ -250,12 +267,12 @@ tests:
       - lengthEqual: {path: spec.applications, count: 2}
       - equal: {path: 'spec.applications[0].path', value: types/vision}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
       - equal: {path: 'spec.applications[1].path', value: types/mobile-robot}
       - equal: {path: 'spec.applications[1].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[1].channels'}
+      - equal: {path: 'spec.applications[1].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
 
-  - it: ships the four Robots, each bound to its device
+  - it: ships the four Robots, each bound to its device, without setting the release channel label
     templates:
       - templates/platform-robots.yaml
     asserts:
@@ -263,6 +280,7 @@ tests:
       - equal: {path: metadata.namespace, value: teknoir-demo}
       - equal: {path: 'metadata.labels.site', value: karlstad}
       - matchRegex: {path: 'spec.device', pattern: '^(orin-agx-32gb-se|rpi4-white-se|rtx2000-ada-128gb-se|orin-agx-64gb-se)$'}
+      - notExists: {path: 'metadata.labels["release.teknoir.org/channel"]'}
 
   - it: renders vision-station-01's slim robot folder from the demoGitops pair
     templates:
@@ -271,18 +289,19 @@ tests:
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-01}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
 
-  - it: renders sensor-unit-01's camera overlay from the demoGitops pair
+  - it: renders sensor-unit-01's camera overlay from the demoGitops pair and delegates release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: sensor-unit-01}
     asserts:
       - equal: {path: 'spec.applications[0].path', value: robots/sensor-unit-01}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
 
-  - it: runs the lab-robot NVR on vision-station-02 from the demoGitops pair
+  - it: runs the lab-robot NVR on vision-station-02 from the demoGitops pair and delegates release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
@@ -290,9 +309,10 @@ tests:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
 
-  - it: renders mobile-01's overlays from the demoGitops pair
+  - it: renders mobile-01's overlays from the demoGitops pair and delegates release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: mobile-01}
@@ -300,7 +320,8 @@ tests:
       - equal: {path: spec.type, value: mobile-robot}
       - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
 
   - it: drops the mock-era labels teknoir.org/cameras and gpu from the robots (G11)
     templates:
@@ -320,6 +341,7 @@ tests:
       - equal: {path: 'spec.selector.matchExpressions[0].values', value: [mobile-robot, sensor-unit]}
       - equal: {path: 'spec.applications[0].node_role', value: io}
       - equal: {path: 'spec.applications[0].revision', value: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742}
+      - notExists: {path: 'spec.applications[0].channels'}
       - notExists: {path: spec.priority}
 
   # The class DAS take their commit from demoGitops (no teknoir.org/fleet label).
@@ -333,10 +355,10 @@ tests:
       - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
       - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
       - equal: {path: 'spec.applications[1].path', value: fleets/gpu-jetson}
       - equal: {path: 'spec.applications[1].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[1].channels'}
+      - equal: {path: 'spec.applications[1].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
 
   - it: renders gpu-nvidia as the nvidia-rtx class DAS from the demoGitops pair
     templates:
@@ -348,10 +370,10 @@ tests:
       - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
       - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
       - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[0].channels'}
+      - equal: {path: 'spec.applications[0].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
       - equal: {path: 'spec.applications[1].path', value: fleets/gpu-nvidia}
       - equal: {path: 'spec.applications[1].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-      - notExists: {path: 'spec.applications[1].channels'}
+      - equal: {path: 'spec.applications[1].channels', value: {early: a8d40f2a6a346e42735c640ced9abefa728230a5}}
 
   - it: renders a RobotType with its spec verbatim and the fixed annotation and label
     templates:
