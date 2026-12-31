@@ -122,17 +122,14 @@ EOF
   "${KC[@]}" wait --for=condition=Established crd/virtualmachineinstances.kubevirt.io --timeout=30s >/dev/null
 fi
 
-# the chart's policy and binding only, with the values the device-controller Application passes (the image pins and
-# the fleet pointers: helm renders every template, even with --show-only)
+# the chart's policy and binding only, with the values the device-controller Application passes (the image pins:
+# helm renders every template, even with --show-only)
 helm template device-controller "$CHART" -n teknoir-system \
   --show-only templates/virtual-devices-vap.yaml \
   -f "${REPO}/pins/device-controller.yaml" \
   -f "${REPO}/pins/teknoir-desktop.yaml" \
   -f "${REPO}/pins/web-terminal.yaml" \
-  -f "${REPO}/pins/wg-tunnel.yaml" \
-  -f "${REPO}/fleet/jetson-orin.yaml" \
-  -f "${REPO}/fleet/nvidia-rtx.yaml" \
-  -f "${REPO}/fleet/raspberry-pi.yaml" > "$TMP/vap.yaml" \
+  -f "${REPO}/pins/wg-tunnel.yaml" > "$TMP/vap.yaml" \
   || { echo "helm template failed" >&2; exit 2; }
 grep -qx 'kind: ValidatingAdmissionPolicy' "$TMP/vap.yaml" && grep -qx 'kind: ValidatingAdmissionPolicyBinding' "$TMP/vap.yaml" \
   || { echo "the rendered template does not hold the policy and its binding" >&2; exit 2; }

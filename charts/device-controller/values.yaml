@@ -259,11 +259,7 @@ ztna:
     metricsPrincipals:
       - cluster.local/ns/teknoir-system/sa/monitoring-prometheus
 
-# Hardware fleet pointers (fleet/README.md, CI v4 P8.5): class -> {revision}. Filled by the fleet/<class>.yaml
-# values files the device-controller Application passes; empty in a bare render.
-fleets: {}
-
-# Commit pair for teknoir-demo-gitops release channels (fleet/README.md): every application entry of
+# Commit pair for teknoir-demo-gitops release channels (charts/device-controller/ROBOTS.md): every application entry of
 # repo_url without a literal revision gets revision: stable and, when early differs, channels.early.
 # Move early only while no robot is on early (wait for the verified release before flipping a robot).
 # Move stable (forward or back) only to a commit every robot it changes already runs on early.
@@ -280,40 +276,36 @@ demoGitops:
 # teknoir-demo: the fleets of the demo robots (teknoir-demo-gitops, layout in its README).
 # The retired demo-test (devstudio and notebook on device-group=test, now ring-dev) and mock-vision
 # (mock cameras, replaced by the NVR) were removed on 2026-12-10.
-# Revisions are commit SHAs (teknoir-demo-gitops main on 2026-10-17), so a push to that repo
-# does not change staging by itself; move them with a PR to main, which Kargo then ships (staging-releases.md).
+# Every teknoir-demo-gitops entry takes its commit from demoGitops above (except the two mocks),
+# so a push to that repo does not change staging by itself; move demoGitops with a PR to main.
 platformDeviceApplicationSets:
   # The class DAS of the hardware classes nvidia-rtx and jetson-orin: GPU metrics on the platform, the on-device
   # Prometheus, the GPU exporter and gpu-metrics-app (publishes to MQTT). They select on the Robot label
-  # teknoir.org/hw-class (copied onto the Device), and their commit lives in fleet/<class>.yaml (fleet: <class>),
-  # not in each application. An inline app of the same name on a device (prometheus, nvidia-exporter) takes
-  # precedence over these.
+  # teknoir.org/hw-class (copied onto the Device) and take their commit from demoGitops. An inline app of the
+  # same name on a device (prometheus, nvidia-exporter) takes precedence over these.
   - name: gpu-nvidia
     namespace: teknoir-demo
-    fleet: nvidia-rtx
     selector:
       matchLabels:
         teknoir.org/hw-class: nvidia-rtx
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
       # The whole class folder: the GPU exporter plus the x86 NVR and Triton images and limits (overlays on
-      # types/vision), from the layered layout on.
+      # types/vision).
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-nvidia}
   - name: gpu-jetson
     namespace: teknoir-demo
-    fleet: jetson-orin
     selector:
       matchLabels:
         teknoir.org/hw-class: jetson-orin
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
       # The whole class folder: the GPU exporter plus the Jetson NVR, Triton and pipeline images and limits
-      # (overlays on types/vision), from the layered layout on (G4).
+      # (overlays on types/vision).
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson}
-  # The early rollout ring (teknoir-demo-gitops plans/robot-config-examples.md 2.3): the robots labelled ring=early
-  # take the next build first. priority 10 makes it win over the class fleet where both set a key (the
-  # gpu-metrics-app tag). It carries only what differs from the class (fleets/ring-early); the class paths come from
-  # gpu-jetson since G4.
+  # The early rollout ring: the robots labelled ring=early take the next build first. priority 10 makes it win
+  # over the class fleet where both set a key (the gpu-metrics-app tag). It carries only what differs from the
+  # class (fleets/ring-early); the class paths come from gpu-jetson.
   - name: ring-early
     namespace: teknoir-demo
     priority: 10
@@ -337,11 +329,11 @@ platformDeviceApplicationSets:
       matchLabels:
         ring: dev
     applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
-  # Use-case fleets (plans/robot-types-fleets-channels/p2/contract.md): switchable workloads on vision-station
-  # robots via the delegated key fleet.teknoir.org/use-case (never set in git on the Robot), at priority 200
-  # (the use-case band). Each fleet contains only overlays on types/ros-demo and types/vision; the folders
-  # keep their historical fleets/demo-* names because the pinned revisions point at them.
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev}
+  # Use-case fleets (charts/device-controller/ROBOTS.md): switchable workloads on vision-station robots via the
+  # delegated key fleet.teknoir.org/use-case (never set in git on the Robot), at priority 200 (the use-case
+  # band). Each fleet contains only overlays on types/ros-demo and types/vision; the folders keep their
+  # historical fleets/demo-* names in teknoir-demo-gitops.
   - name: use-humanoid
     namespace: teknoir-demo
     priority: 200
@@ -354,7 +346,7 @@ platformDeviceApplicationSets:
         capability.teknoir.org/nvidia-rtx: "true"
         capability.teknoir.org/ros: "true"
     applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid}
   - name: use-kitti
     namespace: teknoir-demo
     priority: 200
@@ -366,7 +358,7 @@ platformDeviceApplicationSets:
         fleet.teknoir.org/use-case: kitti
         capability.teknoir.org/ros: "true"
     applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -402,9 +394,7 @@ platformDeviceApplicationSets:
         revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
 
 # RobotTypes every install gets (templates/platform-robot-types.yaml): name, namespace, optional labels and
-# annotations, and spec (copied verbatim). Every applications[].revision is a 40-hex commit (CI v4 P8.1).
-# Transcribed from the hand-applied objects in teknoir-demo on 2026-11-25 (CI v4 P8.1), with branch revisions
-# replaced by the commit they pointed at: main -> b3546591 (the devstudio 0.1.0 merge), nextgen -> 1ea24b5f.
+# annotations, and spec (applications of demoGitops.repo_url without a revision take their commit from demoGitops).
 # Each entry in spec.capabilities becomes the Device label capability.teknoir.org/<name>="true" on every robot of
 # the type; a fleet may require it, and removing a capability makes such a fleet leave every robot of the type.
 platformRobotTypes:
@@ -413,14 +403,12 @@ platformRobotTypes:
     spec:
       # The vision capability every vision robot runs (types/vision), then what makes it mobile (types/mobile-robot:
       # mediamtx on the io node). Order matters: the second overlays the first. Devstudio and Jupyter come from the
-      # development ring (ring-dev), not the type (G4).
+      # development ring (ring-dev), not the type.
       applications:
         - path: types/vision
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
         - path: types/mobile-robot
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - vision
         - nvr
@@ -448,7 +436,6 @@ platformRobotTypes:
       applications:
         - path: types/sensor-unit
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - sensors
         - io
@@ -469,10 +456,8 @@ platformRobotTypes:
       applications:
         - path: types/vision
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: f86552440e9457f519aec99dbceae11b76dad5ac
         - path: types/ros-demo
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: f86552440e9457f519aec99dbceae11b76dad5ac
       capabilities:
         - vision
         - nvr
@@ -524,15 +509,14 @@ platformRobots:
     labels:
       teknoir.org/hw-class: jetson-orin
       site: karlstad
-      # Development ring (G3): devstudio and the pinned Jupyter of fleets/ring-dev win over the type's copies.
+      # Development ring: devstudio and the pinned Jupyter of fleets/ring-dev.
       ring: dev
     spec:
       applications:
-        # Values-only overlays on the mobile-robot type and the jetson-orin class (layered layout, G5). whoami left
+        # Values-only overlays on the mobile-robot type and the jetson-orin class. whoami left
         # git: it is a local item on the robot (teknoir-demo-gitops local/mobile-01/whoami.yaml).
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
       device: orin-agx-32gb-se
       nodes:
         - nodeName: teknoir-master
@@ -550,7 +534,6 @@ platformRobots:
       applications:
         - path: robots/sensor-unit-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
       device: rpi4-white-se
       nodes:
         - nodeName: teknoir-master
@@ -567,11 +550,10 @@ platformRobots:
       ring: dev
     spec:
       applications:
-        # Values-only overlays on types/vision + types/ros-demo and the nvidia-rtx class (f8655244, N1): ros and nvr
-        # moved to the type and the use-* fleets; only observatory-pipeline, triton and mock-robot stay here.
+        # Values-only overlays on types/vision + types/ros-demo and the nvidia-rtx class: ros and nvr
+        # live in the type and the use-* fleets; only observatory-pipeline, triton and mock-robot stay here.
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: f86552440e9457f519aec99dbceae11b76dad5ac
       device: rtx2000-ada-128gb-se
       nodes:
         - nodeName: teknoir-master
@@ -585,7 +567,7 @@ platformRobots:
       ring: early
     spec:
       applications:
-        # Values-only overlays on types/vision and the Jetson class (teknoir-demo-gitops layered layout, G2).
+        # Values-only overlays on types/vision and the Jetson class.
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       device: orin-agx-64gb-se

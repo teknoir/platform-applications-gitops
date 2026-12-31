@@ -1,0 +1,80 @@
+# Demo robots, fleets and release channels
+
+## Release-channel commit pair (`demoGitops`)
+
+`charts/device-controller/values.yaml` defines `demoGitops` (`repo_url`, `stable`, `early`), a single
+[teknoir-demo-gitops](https://github.com/teknoir/teknoir-demo-gitops) commit pair shared across
+`platformDeviceApplicationSets`, `platformRobotTypes` and `platformRobots`.
+
+- Any application entry whose `repo_url` equals `demoGitops.repo_url` and that omits `revision` receives
+  `revision: <stable>` and, only when `early` differs from `stable`, `channels: {early: <early>}`.
+- Entries that carry their own literal `revision` (the two mock sets `mock-io` and `mock-telemetry`, pinned at
+  `1ea24b5f…`) or point at another repository are written as-is.
+- An entry may never set `channels` directly, both commits in `demoGitops` must be 40-character lowercase hex,
+  and `templates/platform-robots.yaml` refuses any `release.teknoir.org/channel` label value other than `early`
+  or `stable`.
+- A push to `teknoir-demo-gitops` alone reaches no device. Run `scripts/check-pins.py --demo-repo <clone>` on
+  the render before moving a commit to verify that every referenced path exists with a direct YAML file at both
+  commits and to see which paths differ.
+
+Rollout rules for moving the pair (the full round and checks are described in the `teknoir-demo-gitops` README):
+
+1. Move `early` only while **no robot is on early** (wait for the verified release before switching the first robot).
+2. Switch robots to `early` one at a time via `release.teknoir.org/channel=early`.
+3. Move `stable` (forward or back) only to a commit that every robot the move changes already runs on `early`.
+4. Return the robots to `stable` before the next round.
+
+Undoing a promote is an ordinary round with `early` set to the old commit; never revert once a robot is back on `stable`.
+
+## The class of a robot
+
+The class of a robot is the label `teknoir.org/hw-class` on its Robot in `charts/device-controller/values.yaml`
+(`platformRobots`); the values are `jetson-orin`, `nvidia-rtx` and `raspberry-pi`. `device-controller` copies
+the Robot's labels onto its Device, and the hardware-class DeviceApplicationSets (`gpu-jetson`, `gpu-nvidia`)
+select on that label (`teknoir.org/hw-class: <class>`).
+
+Each hardware-class DeviceApplicationSet sends two applications from `demoGitops`:
+- the shared Prometheus file `fleets/gpu-metrics/prometheus.yaml`;
+- the folder of its class (`fleets/gpu-jetson` or `fleets/gpu-nvidia`), holding what the hardware dictates:
+  the GPU exporter and values-only overlays on the vision charts (`nvr`, `triton`, `observatory-pipeline`) with
+  the image builds for the architecture and the limits for the board.
+
+The vision charts themselves come from the robot type (`types/vision`). An overlay needs that base unless marked
+with `teknoir.org/only-with-app: "true"`.
+
+## Use-case fleets, priority bands and delegated labels (`userLabels`)
+
+Use-case fleets (such as `use-humanoid` and `use-kitti` in `charts/device-controller/values.yaml`) select on
+`fleet.teknoir.org/use-case` together with the capability labels their workload requires (for example
+`capability.teknoir.org/ros: "true"` and `capability.teknoir.org/nvidia-rtx: "true"`). Like the other demo-repo
+entries, they omit `revision` and take their commit from `demoGitops`.
+
+Assignment fleets follow two fixed priority bands (above class fleets at priority 0):
+
+- **Use-case band (`priority: 200`)**: every DeviceApplicationSet whose selector references `fleet.teknoir.org/use-case`.
+- **Station band (`priority: 300`)**: every DeviceApplicationSet whose selector references `fleet.teknoir.org/station`.
+
+A DeviceApplicationSet selector may never name both `fleet.teknoir.org/use-case` and `fleet.teknoir.org/station`,
+and may never select on `release.teknoir.org/channel`. `scripts/check-pins.py` checks these rules on every
+rendered DeviceApplicationSet (`matchLabels` and `matchExpressions`).
+
+Because staging `platformRobots` are GitOps-managed (`teknoir.org/managed-by: gitops`), the fleet API refuses
+UI edits by default. To allow people to switch a robot's use case or release channel from the robot page (or
+`PUT .../assignment/<kind>`) without fighting ArgoCD, declare `userLabels` on that robot in
+`charts/device-controller/values.yaml`. For example, `vision-station-01` delegates `fleet.teknoir.org/use-case`:
+
+```yaml
+platformRobots:
+  - name: vision-station-01
+    userLabels: [fleet.teknoir.org/use-case]
+    labels: {teknoir.org/hw-class: nvidia-rtx, site: karlstad, ring: dev}
+```
+
+`templates/platform-robots.yaml` renders `teknoir.org/user-labels: fleet.teknoir.org/use-case` and fails template
+rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved key/prefix
+(`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Three exact assignment keys may be delegated in
+`userLabels` even though their domains are reserved: `fleet.teknoir.org/use-case`, `fleet.teknoir.org/station`,
+and `release.teknoir.org/channel`. Any other reserved key — including other `fleet.teknoir.org/*` keys and
+`capability.teknoir.org/*` (which come from the robot type and may never be delegated or set in Robot `.labels`) —
+still fails rendering. Leave delegated keys out of git `.labels` so ArgoCD's client-side apply preserves the
+cluster value across syncs and releases.

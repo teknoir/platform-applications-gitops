@@ -1,6 +1,0 @@
-# Fleet pointer of hardware class nvidia-rtx (CI v4 P8.5, flow 3.5): the teknoir-demo-gitops commit the class
-# DAS of this class send to its robots. Change it by PR; Kargo ships and verifies it like any other gitops change.
-fleets:
-  nvidia-rtx:
-    # teknoir-demo-gitops e5247641: the layered layout (fleets/gpu-nvidia holds the x86 images and limits).
-    revision: e52476414f420d841687bfc885c2a33fa818536d

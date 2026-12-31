@@ -115,6 +115,45 @@ class PlatformRobotsValues(unittest.TestCase):
                     f"which no single RobotType in namespace {ns!r} lists together",
                 )
 
+    def test_every_demo_repo_entry_has_no_literal_revision_except_the_two_mocks(self):
+        # Guard: a new teknoir-demo-gitops entry with its own literal revision would silently stay behind when
+        # demoGitops moves. Only the two mock DAS entries keep their own pinned revision.
+        demo_gitops = self.values.get("demoGitops") or {}
+        demo_repo = demo_gitops.get("repo_url")
+        self.assertTrue(demo_repo, "demoGitops.repo_url must be set")
+        self.assertNotIn("fleets", self.values, "fleets: {} was retired in favour of demoGitops")
+
+        expected_mocks = {
+            ("DeviceApplicationSet", "mock-io", "apps/mock-io"),
+            ("DeviceApplicationSet", "mock-telemetry", "apps/mock-robot-telemetry"),
+        }
+        found_mocks = set()
+        found_from_pair = 0
+
+        entries = (
+            [("DeviceApplicationSet", d["name"], d.get("applications") or []) for d in self.das_list]
+            + [("RobotType", rt["name"], (rt.get("spec") or {}).get("applications") or []) for rt in self.robot_types]
+            + [("Robot", r["name"], (r.get("spec") or {}).get("applications") or []) for r in self.robots]
+        )
+        for kind, name, apps in entries:
+            for app in apps:
+                if app.get("repo_url") != demo_repo:
+                    continue
+                key = (kind, name, app.get("path"))
+                if "revision" in app:
+                    self.assertIn(
+                        key,
+                        expected_mocks,
+                        f"{kind}/{name} ({app.get('path')}) sets literal revision {app['revision']!r}; "
+                        f"omit revision so it follows demoGitops (only mock-io and mock-telemetry keep their own pin)",
+                    )
+                    found_mocks.add(key)
+                else:
+                    found_from_pair += 1
+
+        self.assertEqual(found_mocks, expected_mocks, "expected both mock-io and mock-telemetry to keep their own revision")
+        self.assertGreater(found_from_pair, 0, "expected demo-repo entries using demoGitops")
+
 
 class CrdGuardTest(unittest.TestCase):
     """crd_guard_test.sh passes on the shipped CRDs and fails when any of the four lacks channels.early."""
