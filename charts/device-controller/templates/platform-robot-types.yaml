@@ -23,5 +23,12 @@ metadata:
     {{- if .labels }}{{ $lab = mergeOverwrite (deepCopy .labels) $lab }}{{ end }}
     {{- toYaml $lab | nindent 4 }}
 spec:
-  {{- required "platformRobotTypes[].spec is required" .spec | toYaml | nindent 2 }}
+  {{- $spec := required "platformRobotTypes[].spec is required" .spec }}
+  {{- if and (kindIs "map" $spec) (hasKey $spec "applications") (kindIs "slice" (get $spec "applications")) }}
+    {{- $res := dict }}
+    {{- $_ := include "device-controller.resolveApplications" (dict "demoGitops" $.Values.demoGitops "applications" (get $spec "applications") "object" (printf "platformRobotTypes %s" .name) "out" $res) }}
+    {{- $spec = deepCopy $spec }}
+    {{- $_ := set $spec "applications" $res.applications }}
+  {{- end }}
+  {{- $spec | toYaml | nindent 2 }}
 {{- end }}

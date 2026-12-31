@@ -72,3 +72,16 @@ platformRobots:
 ```
 
 `templates/platform-robots.yaml` renders `teknoir.org/user-labels: fleet.teknoir.org/use-case` and fails template rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved key/prefix (`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Three exact assignment keys may be delegated in `userLabels` even though their domains are reserved: `fleet.teknoir.org/use-case`, `fleet.teknoir.org/station`, and `release.teknoir.org/channel`. Any other reserved key — including other `fleet.teknoir.org/*` keys and `capability.teknoir.org/*` (which come from the robot type and may never be delegated or set in Robot `.labels`) — still fails rendering. Leave delegated keys out of git `.labels` so ArgoCD's client-side apply preserves the cluster value across syncs and releases.
+
+## Release-channel commit pair (`demoGitops`)
+
+`charts/device-controller/values.yaml` defines `demoGitops` (`repo_url`, `stable`, `early`), a single `teknoir-demo-gitops` commit pair shared across `platformDeviceApplicationSets`, `platformRobotTypes`, and `platformRobots`. Any application entry whose `repo_url` equals `demoGitops.repo_url` and that omits `revision` receives `revision: <stable>` and, only when `early` differs from `stable`, `channels: {early: <early>}`. Entries that carry their own `revision` (such as the mock sets) or point at another repository are written as-is; an entry may never set `channels` itself, and `templates/platform-robots.yaml` refuses any `release.teknoir.org/channel` label value other than `early` or `stable`.
+
+Rollout rules for moving the pair (the full round and checks are described in the `teknoir-demo-gitops` README):
+
+1. Move `early` only while **no robot is on early** (wait for the verified release before switching the first robot).
+2. Switch robots to `early` one at a time via `release.teknoir.org/channel=early`.
+3. Move `stable` (forward or back) only to a commit that every robot the move changes already runs on `early`.
+4. Return the robots to `stable` before the next round.
+
+The `fleet/<class>.yaml` class pointers above remain in place for now while `vision-station-02`'s entries move onto the pair first; the class pointers and `fleet: <class>` go in the next release once the remaining entries convert to `demoGitops`.

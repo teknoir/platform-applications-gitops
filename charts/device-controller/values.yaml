@@ -263,6 +263,16 @@ ztna:
 # values files the device-controller Application passes; empty in a bare render.
 fleets: {}
 
+# Commit pair for teknoir-demo-gitops release channels (fleet/README.md): every application entry of
+# repo_url without a literal revision gets revision: stable and, when early differs, channels.early.
+# Move early only while no robot is on early (wait for the verified release before flipping a robot).
+# Move stable (forward or back) only to a commit every robot it changes already runs on early.
+# The full rollout round and checks are described in the teknoir-demo-gitops README.
+demoGitops:
+  repo_url: https://github.com/teknoir/teknoir-demo-gitops
+  stable: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+  early: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+
 # DeviceApplicationSets every install gets (templates/platform-device-application-sets.yaml).
 # An entry may also set optional labels and annotations maps and an integer priority; they
 # are merged under the fixed label and annotation (which always win), and priority is
@@ -314,7 +324,7 @@ platformDeviceApplicationSets:
       matchLabels:
         ring: early
     applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early}
   # The development ring: devstudio and a pinned Jupyter on the robots people develop on (label ring=dev), on the
   # robot's k3s server. No node_role: the charts select node-role.kubernetes.io/control-plane, which every robot's
   # server has (teknoir.org/node-role is set only when a node first registers).
@@ -488,7 +498,6 @@ platformRobotTypes:
       applications:
         - path: types/vision
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
       capabilities:
         - vision
         - nvr
@@ -579,7 +588,6 @@ platformRobots:
         # Values-only overlays on types/vision and the Jetson class (teknoir-demo-gitops layered layout, G2).
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
-          revision: e52476414f420d841687bfc885c2a33fa818536d
       device: orin-agx-64gb-se
       nodes:
         - nodeName: vision-station-02-vision

@@ -124,7 +124,7 @@ tests:
       - equal: {path: 'spec.nodes[0].labels', value: {teknoir.org/gpu: jetson}}
       - equal: {path: 'spec.nodes[0].k3s', value: server}
 
-  - it: gives vision-station-jetson the vision capability at the layered-layout commit D (G1)
+  - it: gives vision-station-jetson the vision capability from the demoGitops pair (6a)
     templates:
       - templates/platform-robot-types.yaml
     documentSelector: {path: metadata.name, value: vision-station-jetson}
@@ -132,9 +132,10 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: e52476414f420d841687bfc885c2a33fa818536d}
+            - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
+      - notExists: {path: 'spec.applications[0].channels'}
 
-  - it: renders ring-early with priority 10 on the robots labelled ring=early, with only its own folder at D (G1, trimmed after G4)
+  - it: renders ring-early with priority 10 on the robots labelled ring=early, from the demoGitops pair (6a)
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: ring-early}
@@ -146,7 +147,8 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: e52476414f420d841687bfc885c2a33fa818536d}
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
+      - notExists: {path: 'spec.applications[0].channels'}
 
   - it: gives vision-station types/vision then types/ros-demo at N1 (A4)
     templates:
@@ -275,14 +277,15 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/sensor-unit-01}
       - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: runs the lab-robot NVR on vision-station-02 (its overlays at the layered-layout commit D, G2)
+  - it: runs the lab-robot NVR on vision-station-02 from the demoGitops pair (6a)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
     asserts:
       - equal: {path: spec.type, value: vision-station-jetson}
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
-      - equal: {path: 'spec.applications[0].revision', value: e52476414f420d841687bfc885c2a33fa818536d}
+      - equal: {path: 'spec.applications[0].revision', value: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
+      - notExists: {path: 'spec.applications[0].channels'}
 
   - it: pins mobile-01's overlays at the layered-layout commit D (G5)
     templates:
@@ -869,3 +872,368 @@ tests:
       - equal:
           path: spec.capabilities
           value: [vision, nvr, recording, jetson-orin]
+
+  # demoGitops commit pair helper (templates/_helpers.tpl device-controller.resolveApplications)
+  - it: fills revision without channels on a RobotType, Robot and DAS when demoGitops stable equals early
+    templates:
+      - templates/platform-robot-types.yaml
+      - templates/platform-robots.yaml
+      - templates/platform-device-application-sets.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: a111111111111111111111111111111111111111
+        early: a111111111111111111111111111111111111111
+      platformRobotTypes:
+        - name: rt-eq
+          namespace: ns
+          spec:
+            displayName: RT
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: types/a}
+      platformRobots:
+        - name: r-eq
+          namespace: ns
+          spec:
+            type: rt-eq
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: robots/a}
+      platformDeviceApplicationSets:
+        - name: d-eq
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/a}
+    asserts:
+      - equal:
+          path: 'spec.applications[0].revision'
+          value: a111111111111111111111111111111111111111
+        template: templates/platform-robot-types.yaml
+      - notExists: {path: 'spec.applications[0].channels'}
+        template: templates/platform-robot-types.yaml
+      - equal:
+          path: 'spec.applications[0].revision'
+          value: a111111111111111111111111111111111111111
+        template: templates/platform-robots.yaml
+      - notExists: {path: 'spec.applications[0].channels'}
+        template: templates/platform-robots.yaml
+      - equal:
+          path: 'spec.applications[0].revision'
+          value: a111111111111111111111111111111111111111
+        template: templates/platform-device-application-sets.yaml
+      - notExists: {path: 'spec.applications[0].channels'}
+        template: templates/platform-device-application-sets.yaml
+
+  - it: fills revision and channels.early on a RobotType, Robot and DAS when demoGitops early differs from stable
+    templates:
+      - templates/platform-robot-types.yaml
+      - templates/platform-robots.yaml
+      - templates/platform-device-application-sets.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: a111111111111111111111111111111111111111
+        early: b222222222222222222222222222222222222222
+      platformRobotTypes:
+        - name: rt-diff
+          namespace: ns
+          spec:
+            displayName: RT
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: types/a}
+      platformRobots:
+        - name: r-diff
+          namespace: ns
+          spec:
+            type: rt-diff
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: robots/a}
+      platformDeviceApplicationSets:
+        - name: d-diff
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/a}
+    asserts:
+      - equal:
+          path: spec.applications
+          value:
+            - path: types/a
+              repo_url: https://github.com/teknoir/teknoir-demo-gitops
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+        template: templates/platform-robot-types.yaml
+      - equal:
+          path: spec.applications
+          value:
+            - path: robots/a
+              repo_url: https://github.com/teknoir/teknoir-demo-gitops
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+        template: templates/platform-robots.yaml
+      - equal:
+          path: spec.applications
+          value:
+            - path: fleets/a
+              repo_url: https://github.com/teknoir/teknoir-demo-gitops
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+        template: templates/platform-device-application-sets.yaml
+
+  - it: keeps an entry with its own revision and an entry of another repo untouched on RobotType, Robot and DAS
+    templates:
+      - templates/platform-robot-types.yaml
+      - templates/platform-robots.yaml
+      - templates/platform-device-application-sets.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: a111111111111111111111111111111111111111
+        early: b222222222222222222222222222222222222222
+      platformRobotTypes:
+        - name: rt-keep
+          namespace: ns
+          spec:
+            displayName: RT
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: types/pinned, revision: c333333333333333333333333333333333333333}
+              - {repo_url: "https://github.com/teknoir/other-repo", path: types/other}
+      platformRobots:
+        - name: r-keep
+          namespace: ns
+          spec:
+            type: rt-keep
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: robots/pinned, revision: c333333333333333333333333333333333333333}
+              - {repo_url: "https://github.com/teknoir/other-repo", path: robots/other}
+      platformDeviceApplicationSets:
+        - name: d-keep
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/pinned, revision: c333333333333333333333333333333333333333}
+            - {repo_url: "https://github.com/teknoir/other-repo", path: fleets/other}
+    asserts:
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: types/pinned, revision: c333333333333333333333333333333333333333}
+            - {repo_url: "https://github.com/teknoir/other-repo", path: types/other}
+        template: templates/platform-robot-types.yaml
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: robots/pinned, revision: c333333333333333333333333333333333333333}
+            - {repo_url: "https://github.com/teknoir/other-repo", path: robots/other}
+        template: templates/platform-robots.yaml
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/pinned, revision: c333333333333333333333333333333333333333}
+            - {repo_url: "https://github.com/teknoir/other-repo", path: fleets/other}
+        template: templates/platform-device-application-sets.yaml
+
+  - it: keeps node_role when resolving an entry from demoGitops
+    templates:
+      - templates/platform-device-application-sets.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: a111111111111111111111111111111111111111
+        early: b222222222222222222222222222222222222222
+      platformDeviceApplicationSets:
+        - name: d-role
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/io-app, node_role: io}
+    documentSelector: {path: metadata.name, value: d-role}
+    asserts:
+      - equal:
+          path: spec.applications
+          value:
+            - node_role: io
+              path: apps/io-app
+              repo_url: https://github.com/teknoir/teknoir-demo-gitops
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+
+  - it: fails when a RobotType application sets channels directly, naming the object and path
+    templates:
+      - templates/platform-robot-types.yaml
+    set:
+      platformRobotTypes:
+        - name: rt-ch
+          namespace: ns
+          spec:
+            displayName: RT
+            applications:
+              - repo_url: https://github.com/teknoir/teknoir-demo-gitops
+                path: types/bad-ch
+                revision: a111111111111111111111111111111111111111
+                channels: {early: b222222222222222222222222222222222222222}
+      platformRobots: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "platformRobotTypes rt-ch: application types/bad-ch must not set channels"
+
+  - it: fails when a Robot application sets channels directly, naming the object and path
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: RT}}
+      platformRobots:
+        - name: r-ch
+          namespace: ns
+          spec:
+            type: rt
+            applications:
+              - repo_url: https://github.com/teknoir/teknoir-demo-gitops
+                path: robots/bad-ch
+                revision: a111111111111111111111111111111111111111
+                channels: {early: b222222222222222222222222222222222222222}
+    asserts:
+      - failedTemplate:
+          errorPattern: "platformRobots r-ch: application robots/bad-ch must not set channels"
+
+  - it: fails when a DAS application sets channels directly, naming the object and path
+    templates:
+      - templates/platform-device-application-sets.yaml
+    set:
+      platformDeviceApplicationSets:
+        - name: d-ch
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - repo_url: https://github.com/teknoir/teknoir-demo-gitops
+              path: fleets/bad-ch
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+    asserts:
+      - failedTemplate:
+          errorPattern: "platformDeviceApplicationSets d-ch: application fleets/bad-ch must not set channels"
+
+  - it: fails when demoGitops.stable is not 40-hex and an entry needs the pair
+    templates:
+      - templates/platform-robot-types.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: main
+        early: b222222222222222222222222222222222222222
+      platformRobotTypes:
+        - name: rt-bad-stable
+          namespace: ns
+          spec:
+            displayName: RT
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: types/a}
+      platformRobots: []
+      platformDeviceApplicationSets: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "platformRobotTypes rt-bad-stable: application types/a needs demoGitops\\.stable"
+
+  - it: fails when demoGitops.early is not 40-hex and an entry needs the pair
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: a111111111111111111111111111111111111111
+        early: ABCDEF0123456789ABCDEF0123456789ABCDEF01
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: RT}}
+      platformRobots:
+        - name: r-bad-early
+          namespace: ns
+          spec:
+            type: rt
+            applications:
+              - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: robots/a}
+      platformDeviceApplicationSets: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "platformRobots r-bad-early: application robots/a needs demoGitops\\.early"
+
+  - it: renders without error when demoGitops is absent and no entry needs it, and keeps specs without applications
+    templates:
+      - templates/platform-robot-types.yaml
+      - templates/platform-robots.yaml
+      - templates/platform-device-application-sets.yaml
+    set:
+      demoGitops: null
+      platformRobotTypes:
+        - {name: rt-no-apps, namespace: ns, spec: {displayName: RT}}
+      platformRobots:
+        - {name: r-no-apps, namespace: ns, spec: {type: rt-no-apps}}
+      platformDeviceApplicationSets:
+        - name: d-own
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/a, revision: a111111111111111111111111111111111111111}
+    asserts:
+      - notExists: {path: spec.applications}
+        template: templates/platform-robot-types.yaml
+      - notExists: {path: spec.applications}
+        template: templates/platform-robots.yaml
+      - equal:
+          path: 'spec.applications[0].revision'
+          value: a111111111111111111111111111111111111111
+        template: templates/platform-device-application-sets.yaml
+
+  - it: ignores bad demoGitops commits when no entry needs the pair
+    templates:
+      - templates/platform-device-application-sets.yaml
+    set:
+      demoGitops:
+        repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        stable: not-a-sha
+        early: also-bad
+      platformRobotTypes: []
+      platformRobots: []
+      platformDeviceApplicationSets:
+        - name: d-own
+          namespace: ns
+          selector: {matchLabels: {a: b}}
+          applications:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/a, revision: a111111111111111111111111111111111111111}
+    asserts:
+      - equal:
+          path: 'spec.applications[0].revision'
+          value: a111111111111111111111111111111111111111
+
+  - it: refuses a Robot with release.teknoir.org/channel set to beta
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: RT}}
+      platformRobots:
+        - name: r1
+          namespace: ns
+          labels: {release.teknoir.org/channel: beta}
+          spec: {type: rt}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'platformRobots\[r1\]\.labels\["release\.teknoir\.org/channel"\] must be "early" or "stable"'
+
+  - it: allows a Robot with release.teknoir.org/channel set to early or stable
+    templates:
+      - templates/platform-robots.yaml
+    set:
+      platformRobotTypes:
+        - {name: rt, namespace: ns, spec: {displayName: RT}}
+      platformRobots:
+        - name: r-early
+          namespace: ns
+          labels: {release.teknoir.org/channel: early}
+          spec: {type: rt}
+        - name: r-stable
+          namespace: ns
+          labels: {release.teknoir.org/channel: stable}
+          spec: {type: rt}
+    asserts:
+      - hasDocuments: {count: 2}

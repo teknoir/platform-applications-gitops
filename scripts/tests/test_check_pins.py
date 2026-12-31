@@ -584,5 +584,249 @@ class DasBands(unittest.TestCase):
         self.assertEqual(CP.check_das_bands(docs), [])
 
 
+class CrChannels(unittest.TestCase):
+    """channels on an application of a DAS, Robot, RobotType or Device: {early: <40-hex>} beside a revision."""
+    SHA2 = "fedcba9876543210fedcba9876543210fedcba98"
+
+    @staticmethod
+    def app_cr(kind, item, name="obj", ns="teknoir-demo"):
+        return ("f.yaml", {
+            "kind": kind,
+            "apiVersion": "teknoir.org/v1" if kind in ("DeviceApplicationSet", "Device") else "teknoir.org/v1alpha1",
+            "metadata": {"name": name, "namespace": ns},
+            "spec": {"applications": [item]},
+        })
+
+    def test_valid_channels_beside_revision_passes_for_all_four_kinds(self):
+        for kind in ("DeviceApplicationSet", "Robot", "RobotType", "Device"):
+            doc = self.app_cr(kind, {
+                "repo_url": CP.DEMO_REPO_URL,
+                "path": "fleets/a",
+                "revision": SHA,
+                "channels": {"early": self.SHA2},
+            })
+            self.assertEqual(CP.check_crs([doc], "error"), [], kind)
+
+    def test_channels_rejects_extra_or_wrong_keys_or_empty_and_names_object_and_path(self):
+        for bad in ({}, {"beta": self.SHA2}, {"early": self.SHA2, "beta": self.SHA2}, "early", None, [self.SHA2]):
+            doc = self.app_cr("Robot", {
+                "repo_url": CP.DEMO_REPO_URL,
+                "path": "robots/r1",
+                "revision": SHA,
+                "channels": bad,
+            }, name="r1")
+            f = CP.check_crs([doc])
+            self.assertEqual(codes(f, "error"), ["cr-channels"], bad)
+            self.assertIn("Robot/teknoir-demo/r1", f[0].where)
+            self.assertIn("robots/r1", f[0].message)
+
+    def test_channels_early_must_be_40_hex_lowercase(self):
+        for bad_early in ("main", "", "A" * 40, "1234", 123, None):
+            doc = self.app_cr("DeviceApplicationSet", {
+                "repo_url": CP.DEMO_REPO_URL,
+                "path": "fleets/ring-early",
+                "revision": SHA,
+                "channels": {"early": bad_early},
+            }, name="ring-early")
+            f = CP.check_crs([doc])
+            self.assertEqual(codes(f, "error"), ["cr-channels"], bad_early)
+            self.assertIn("DeviceApplicationSet/teknoir-demo/ring-early", f[0].where)
+            self.assertIn("fleets/ring-early", f[0].message)
+
+    def test_channels_requires_revision_beside_it_including_on_device(self):
+        for kind in ("DeviceApplicationSet", "Robot", "RobotType", "Device"):
+            doc = self.app_cr(kind, {
+                "repo_url": CP.DEMO_REPO_URL,
+                "path": "apps/p",
+                "channels": {"early": self.SHA2},
+            }, name="n1")
+            f = CP.check_crs([doc])
+            ch_errs = [x for x in f if x.code == "cr-channels"]
+            self.assertEqual(len(ch_errs), 1, kind)
+            self.assertEqual(ch_errs[0].level, "error")
+            self.assertIn(f"{kind}/teknoir-demo/n1", ch_errs[0].where)
+            self.assertIn("apps/p", ch_errs[0].message)
+
+    def test_lint_reports_cr_channels_as_error_even_when_cr_revisions_warns(self):
+        doc = self.app_cr("RobotType", {
+            "repo_url": CP.DEMO_REPO_URL,
+            "path": "types/v",
+            "revision": SHA,
+            "channels": {"early": "main"},
+        }, name="vt")
+        f = CP.lint([doc], policy=policy(cr_revisions="warn"), release=None, project="teknoir-cloud",
+                    repo_root=None, today=TODAY)
+        self.assertEqual(codes(f, "error"), ["cr-channels"])
+
+
+class DemoRepo(unittest.TestCase):
+    """--demo-repo <clone>: local git verification of commits, paths, direct YAML files and diffs."""
+
+    @staticmethod
+    def _init_repo():
+        repo = H.tmpdir()
+        H.git(repo, "init")
+        return repo
+
+    @staticmethod
+    def _commit(repo, files: dict[str, str | None], msg: str) -> str:
+        for rel, content in files.items():
+            full = os.path.join(repo, rel)
+            if content is None:
+                if os.path.exists(full):
+                    os.remove(full)
+            else:
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w") as fh:
+                    fh.write(content)
+        H.git(repo, "add", "-A")
+        H.git(repo, "commit", "-m", msg)
+        return H.git(repo, "rev-parse", "HEAD")
+
+    @staticmethod
+    def _cr(kind, name, apps, ns="teknoir-demo"):
+        return ("r.yaml", {
+            "kind": kind,
+            "apiVersion": "teknoir.org/v1" if kind in ("DeviceApplicationSet", "Device") else "teknoir.org/v1alpha1",
+            "metadata": {"name": name, "namespace": ns},
+            "spec": {"applications": apps},
+        })
+
+    def test_identical_paths_yaml_file_and_folders_pass(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {
+            "fleets/gpu-metrics/prometheus.yaml": "kind: HelmChart\n",
+            "types/vision/nvr.yml": "kind: HelmChart\n",
+            "robots/vs02/override.yaml": "kind: HelmChart\n",
+        }, "c1")
+        c2 = self._commit(repo, {"unrelated/note.txt": "hi\n"}, "c2 unrelated")
+        docs = [
+            self._cr("DeviceApplicationSet", "gpu", [
+                {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/gpu-metrics/prometheus.yaml", "revision": c1, "channels": {"early": c2}},
+            ]),
+            self._cr("RobotType", "vs", [
+                {"repo_url": CP.DEMO_REPO_URL, "path": "types/vision", "revision": c1, "channels": {"early": c2}},
+            ]),
+            self._cr("Robot", "vs02", [
+                {"repo_url": CP.DEMO_REPO_URL, "path": "robots/vs02", "revision": c1, "channels": {"early": c2}},
+                {"repo_url": "https://github.com/teknoir/other-repo", "path": "nonexistent", "revision": "0" * 40},
+            ]),
+        ]
+        findings, summary = CP.check_demo_repo(docs, repo)
+        self.assertEqual(findings, [])
+        self.assertEqual(summary, f"All 3 paths of the demo repo are identical at {c1} and {c2}.")
+
+    def test_differing_paths_are_listed(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {
+            "fleets/a/app.yaml": "v: 1\n",
+            "fleets/b/app.yaml": "v: 1\n",
+            "fleets/c.yaml": "v: 1\n",
+        }, "c1")
+        c2 = self._commit(repo, {
+            "fleets/b/app.yaml": "v: 2\n",
+            "fleets/c.yaml": "v: 2\n",
+        }, "c2")
+        docs = [self._cr("DeviceApplicationSet", "d", [
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/a", "revision": c1, "channels": {"early": c2}},
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/b", "revision": c1, "channels": {"early": c2}},
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/c.yaml", "revision": c1, "channels": {"early": c2}},
+        ])]
+        findings, summary = CP.check_demo_repo(docs, repo)
+        self.assertEqual(findings, [])
+        self.assertIn("fleets/b", summary)
+        self.assertIn("fleets/c.yaml", summary)
+        self.assertNotIn("fleets/a", summary)
+
+    def test_folder_with_only_subfolders_fails(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {"fleets/nested/sub/app.yaml": "v: 1\n"}, "c1")
+        docs = [self._cr("DeviceApplicationSet", "nested-das", [
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/nested", "revision": c1},
+        ])]
+        findings, _ = CP.check_demo_repo(docs, repo)
+        self.assertEqual(codes(findings, "error"), ["demo-repo-path"])
+        self.assertIn("DeviceApplicationSet/teknoir-demo/nested-das", findings[0].where)
+        self.assertIn("fleets/nested", findings[0].message)
+        self.assertIn(c1, findings[0].message)
+
+    def test_non_yaml_file_fails(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {"fleets/readme.md": "# hi\n"}, "c1")
+        docs = [self._cr("Robot", "r1", [
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/readme.md", "revision": c1},
+        ])]
+        findings, _ = CP.check_demo_repo(docs, repo)
+        self.assertEqual(codes(findings, "error"), ["demo-repo-path"])
+        self.assertIn("Robot/teknoir-demo/r1", findings[0].where)
+        self.assertIn("fleets/readme.md", findings[0].message)
+        self.assertIn(c1, findings[0].message)
+
+    def test_path_existing_only_at_one_commit_fails(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {"fleets/a/app.yaml": "v: 1\n"}, "c1")
+        c2 = self._commit(repo, {"fleets/a/app.yaml": None, "fleets/b/app.yaml": "v: 1\n"}, "c2")
+        # Exists at revision (c1), missing at channels.early (c2)
+        docs1 = [self._cr("RobotType", "t1", [
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/a", "revision": c1, "channels": {"early": c2}},
+        ])]
+        f1, _ = CP.check_demo_repo(docs1, repo)
+        self.assertEqual(codes(f1, "error"), ["demo-repo-path"])
+        self.assertIn("RobotType/teknoir-demo/t1", f1[0].where)
+        self.assertIn("fleets/a", f1[0].message)
+        self.assertIn(c2, f1[0].message)
+        # Missing at revision (c1), exists at channels.early (c2)
+        docs2 = [self._cr("RobotType", "t2", [
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/b", "revision": c1, "channels": {"early": c2}},
+        ])]
+        f2, _ = CP.check_demo_repo(docs2, repo)
+        self.assertEqual(codes(f2, "error"), ["demo-repo-path"])
+        self.assertIn("RobotType/teknoir-demo/t2", f2[0].where)
+        self.assertIn("fleets/b", f2[0].message)
+        self.assertIn(c1, f2[0].message)
+
+    def test_missing_commit_fails(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {"fleets/a/app.yaml": "v: 1\n"}, "c1")
+        missing = "f" * 40
+        docs = [self._cr("Robot", "r-miss", [
+            {"repo_url": CP.DEMO_REPO_URL, "path": "fleets/a", "revision": c1, "channels": {"early": missing}},
+        ])]
+        findings, _ = CP.check_demo_repo(docs, repo)
+        self.assertEqual(codes(findings, "error"), ["demo-repo-commit"])
+        self.assertIn("Robot/teknoir-demo/r-miss", findings[0].where)
+        self.assertIn("fleets/a", findings[0].message)
+        self.assertIn(missing, findings[0].message)
+
+    def test_cli_demo_repo_option_and_default_without_it(self):
+        repo = self._init_repo()
+        c1 = self._commit(repo, {"fleets/a/app.yaml": "v: 1\n"}, "c1")
+        d = H.tmpdir()
+        manifest = os.path.join(d, "cr.yaml")
+        with open(manifest, "w") as fh:
+            fh.write(
+                f"apiVersion: teknoir.org/v1\nkind: DeviceApplicationSet\nmetadata:\n  name: a\n  namespace: teknoir-demo\n"
+                f"spec:\n  applications:\n    - repo_url: {CP.DEMO_REPO_URL}\n      path: fleets/a\n      revision: {c1}\n"
+            )
+        pol = os.path.join(H.SCRIPTS, "release-policy.yaml")
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = CP.main([d, "--policy", pol, "--demo-repo", repo])
+        self.assertEqual(rc, 0)
+        self.assertIn("All 1 paths of the demo repo exist at their commit. No entry has an early commit", buf.getvalue())
+
+        # Without --demo-repo, a nonexistent commit is not checked against git
+        with open(manifest, "w") as fh:
+            fh.write(
+                f"apiVersion: teknoir.org/v1\nkind: DeviceApplicationSet\nmetadata:\n  name: a\n  namespace: teknoir-demo\n"
+                f"spec:\n  applications:\n    - repo_url: {CP.DEMO_REPO_URL}\n      path: fleets/missing\n      revision: {'e' * 40}\n"
+            )
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(CP.main([d, "--policy", pol]), 0)
+            self.assertEqual(CP.main([d, "--policy", pol, "--demo-repo", repo]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

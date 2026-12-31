@@ -272,3 +272,49 @@ required too; councilMemoryLimit is optional (the controller's default is 2Gi, a
 {{- end -}}
 {{- toJson $c -}}
 {{- end }}
+
+{{/*
+Resolve application entries of platformDeviceApplicationSets, platformRobotTypes and platformRobots
+against demoGitops ({repo_url, stable, early}).
+Called with a dict: demoGitops, applications, object (for errors), out (result dict).
+Writes the resolved list to .out.applications without mutating inputs:
+- an entry that sets channels itself fails the render (naming the object and path);
+- an entry whose repo_url equals demoGitops.repo_url and that has no revision gets revision: <stable>
+  and, only when early differs from stable, channels: {early: <early>}; both commits must be 40
+  lower-case hex (checked only when an entry needs the pair);
+- an entry with a revision, or of another repo, is copied as-is.
+*/}}
+{{- define "device-controller.resolveApplications" -}}
+{{- $dg := .demoGitops -}}
+{{- $dgRepo := "" -}}
+{{- if kindIs "map" $dg -}}
+  {{- $dgRepo = toString (get $dg "repo_url" | default "") -}}
+{{- end -}}
+{{- $obj := .object -}}
+{{- $outApps := list -}}
+{{- range .applications -}}
+  {{- $item := deepCopy . -}}
+  {{- if kindIs "map" $item -}}
+    {{- $path := toString (get $item "path" | default "<no path>") -}}
+    {{- if hasKey $item "channels" -}}
+      {{- fail (printf "%s: application %s must not set channels directly (channels come from demoGitops)" $obj $path) -}}
+    {{- end -}}
+    {{- if and (not (hasKey $item "revision")) (ne $dgRepo "") (eq (toString (get $item "repo_url" | default "")) $dgRepo) -}}
+      {{- $stable := get $dg "stable" -}}
+      {{- $early := get $dg "early" -}}
+      {{- if not (and (kindIs "string" $stable) (regexMatch "^[0-9a-f]{40}$" $stable)) -}}
+        {{- fail (printf "%s: application %s needs demoGitops.stable to be a 40-character lowercase hex commit (got %v)" $obj $path $stable) -}}
+      {{- end -}}
+      {{- if not (and (kindIs "string" $early) (regexMatch "^[0-9a-f]{40}$" $early)) -}}
+        {{- fail (printf "%s: application %s needs demoGitops.early to be a 40-character lowercase hex commit (got %v)" $obj $path $early) -}}
+      {{- end -}}
+      {{- $_ := set $item "revision" $stable -}}
+      {{- if ne $early $stable -}}
+        {{- $_ := set $item "channels" (dict "early" $early) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $outApps = append $outApps $item -}}
+{{- end -}}
+{{- $_ := set .out "applications" $outApps -}}
+{{- end }}
