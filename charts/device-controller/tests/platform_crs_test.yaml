@@ -13,12 +13,12 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the ten default DAS documents, including demo-humanoid, demo-kitti, use-humanoid and use-kitti and without the retired demo-test and mock-vision
+  - it: keeps the eight default DAS documents, including use-humanoid and use-kitti and without the retired demo-humanoid, demo-kitti, demo-test and mock-vision
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 10}
-      - notMatchRegex: {path: metadata.name, pattern: '^(demo-test|mock-vision)$'}
+      - hasDocuments: {count: 8}
+      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
           value: Prune=false,Delete=false
@@ -159,32 +159,6 @@ tests:
             - {path: types/vision, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: f86552440e9457f519aec99dbceae11b76dad5ac}
             - {path: types/ros-demo, repo_url: "https://github.com/teknoir/teknoir-demo-gitops", revision: f86552440e9457f519aec99dbceae11b76dad5ac}
 
-  - it: renders demo-humanoid for demo=humanoid on NVIDIA RTX stations at N1 (A4)
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector: {path: metadata.name, value: demo-humanoid}
-    asserts:
-      - notExists: {path: spec.priority}
-      - equal: {path: spec.selector, value: {matchLabels: {demo: humanoid, teknoir.org/hw-class: nvidia-rtx}}}
-      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Demo: Isaac Sim humanoid"}
-      - equal:
-          path: spec.applications
-          value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
-
-  - it: renders demo-kitti for demo=kitti at N2 (B6)
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector: {path: metadata.name, value: demo-kitti}
-    asserts:
-      - notExists: {path: spec.priority}
-      - equal: {path: spec.selector, value: {matchLabels: {demo: kitti}}}
-      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Demo: KITTI rosbag replay"}
-      - equal:
-          path: spec.applications
-          value:
-            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-
   - it: renders use-humanoid at priority 200 for fleet.teknoir.org/use-case=humanoid with RTX and ROS capabilities
     templates:
       - templates/platform-device-application-sets.yaml
@@ -238,7 +212,7 @@ tests:
           value:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: puts vision-station-01 in the development ring and delegates demo and fleet.teknoir.org/use-case (A4, P2)
+  - it: puts vision-station-01 in the development ring and delegates fleet.teknoir.org/use-case (P2)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
@@ -246,7 +220,7 @@ tests:
       - equal: {path: 'metadata.labels.ring', value: dev}
       - notExists: {path: 'metadata.labels.demo'}
       - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
-      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "demo,fleet.teknoir.org/use-case"}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case"}
 
   - it: puts mobile-01 in the development ring (G3)
     templates:
