@@ -1,5 +1,5 @@
 """Shipped RobotTypes, Robots and DeviceApplicationSets in charts/device-controller/values.yaml:
-capability name shape, hardware-class alignment, selector capability guards, and migration parity."""
+capability name shape, hardware-class alignment, and selector capability guards."""
 import os
 import re
 import unittest
@@ -106,21 +106,6 @@ class PlatformRobotsValues(unittest.TestCase):
                     f"{ns}/{name}: selector asks for capabilities {sorted(required)}, "
                     f"which no single RobotType in namespace {ns!r} lists together",
                 )
-
-    # TEMPORARY (P2 migration, plans/robot-types-fleets-channels/p2/contract.md): remove this test
-    # together with demo-humanoid and demo-kitti in step 5.
-    def test_migration_use_case_applications_equal_demo_fleets(self):
-        sets_by_key = {(d["namespace"], d["name"]): d for d in self.das_list}
-        for use_name, demo_name in (("use-humanoid", "demo-humanoid"), ("use-kitti", "demo-kitti")):
-            demo_das = sets_by_key.get(("teknoir-demo", demo_name))
-            use_das = sets_by_key.get(("teknoir-demo", use_name))
-            if demo_das is None or use_das is None:
-                continue
-            self.assertEqual(
-                use_das.get("applications"),
-                demo_das.get("applications"),
-                f"teknoir-demo/{use_name} applications must equal teknoir-demo/{demo_name} during migration",
-            )
 
 
 if __name__ == "__main__":

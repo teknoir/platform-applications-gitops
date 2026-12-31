@@ -51,9 +51,9 @@ label (`teknoir.org/hw-class: <class>`).
 
 `scripts/check-pins.py` checks the pointers: one class per file, named after the file, and a 40-hex commit.
 
-## Use-case fleets, demo fleets and delegated labels (`userLabels`)
+## Use-case fleets and delegated labels (`userLabels`)
 
-Use-case fleets (such as `use-humanoid` and `use-kitti` in `charts/device-controller/values.yaml`) select on `fleet.teknoir.org/use-case` together with the capability labels their workload requires (for example `capability.teknoir.org/ros: "true"` and `capability.teknoir.org/nvidia-rtx: "true"`). They are not tied to a `fleet/<class>.yaml` pointer; each pins its `teknoir-demo-gitops` revision directly on its `platformDeviceApplicationSets` entry. During the P2 migration (`plans/robot-types-fleets-channels/p2/contract.md`), `use-humanoid` and `use-kitti` run in parallel alongside the older `demo-humanoid` and `demo-kitti` fleets (which select on the non-reserved `demo` label) with byte-identical `repo_url`, `path` and `revision` so `device-controller` deduplicates them during the hand-over.
+Use-case fleets (such as `use-humanoid` and `use-kitti` in `charts/device-controller/values.yaml`) select on `fleet.teknoir.org/use-case` together with the capability labels their workload requires (for example `capability.teknoir.org/ros: "true"` and `capability.teknoir.org/nvidia-rtx: "true"`). They are not tied to a `fleet/<class>.yaml` pointer; each pins its `teknoir-demo-gitops` revision directly on its `platformDeviceApplicationSets` entry.
 
 Assignment fleets follow two fixed priority bands (above class fleets at 0 and rollout rings such as `ring-early` at 10):
 
@@ -62,13 +62,13 @@ Assignment fleets follow two fixed priority bands (above class fleets at 0 and r
 
 A DeviceApplicationSet selector may never name both `fleet.teknoir.org/use-case` and `fleet.teknoir.org/station`, and may never select on `release.teknoir.org/channel`. `scripts/check-pins.py` checks these rules on every rendered DeviceApplicationSet (`matchLabels` and `matchExpressions`).
 
-Because staging `platformRobots` are GitOps-managed (`teknoir.org/managed-by: gitops`), the fleet API refuses UI edits by default. To allow people to switch a robot between fleets from Backstage (or `tnctl api PATCH`) without fighting ArgoCD, declare `userLabels` on that robot in `charts/device-controller/values.yaml`. During the migration, `vision-station-01` delegates both `demo` and `fleet.teknoir.org/use-case`:
+Because staging `platformRobots` are GitOps-managed (`teknoir.org/managed-by: gitops`), the fleet API refuses UI edits by default. To allow people to switch a robot's use case from the robot page (or `PUT .../assignment/use-case`) without fighting ArgoCD, declare `userLabels` on that robot in `charts/device-controller/values.yaml`. For example, `vision-station-01` delegates `fleet.teknoir.org/use-case`:
 
 ```yaml
 platformRobots:
   - name: vision-station-01
-    userLabels: [demo, fleet.teknoir.org/use-case]
+    userLabels: [fleet.teknoir.org/use-case]
     labels: {teknoir.org/hw-class: nvidia-rtx, site: karlstad, ring: dev}
 ```
 
-`templates/platform-robots.yaml` renders `teknoir.org/user-labels: demo,fleet.teknoir.org/use-case` and fails template rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved key/prefix (`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Three exact assignment keys may be delegated in `userLabels` even though their domains are reserved: `fleet.teknoir.org/use-case`, `fleet.teknoir.org/station`, and `release.teknoir.org/channel`. Any other reserved key — including other `fleet.teknoir.org/*` keys and `capability.teknoir.org/*` (which come from the robot type and may never be delegated or set in Robot `.labels`) — still fails rendering. Leave delegated keys out of git `.labels` so ArgoCD's client-side apply preserves the cluster value across syncs and releases.
+`templates/platform-robots.yaml` renders `teknoir.org/user-labels: fleet.teknoir.org/use-case` and fails template rendering if any listed key overlaps with `.labels`, is duplicated, is malformed, or uses a reserved key/prefix (`teknoir.org`, `kubernetes.io`, `k8s.io`, `hardware`, `teknoir`). Three exact assignment keys may be delegated in `userLabels` even though their domains are reserved: `fleet.teknoir.org/use-case`, `fleet.teknoir.org/station`, and `release.teknoir.org/channel`. Any other reserved key — including other `fleet.teknoir.org/*` keys and `capability.teknoir.org/*` (which come from the robot type and may never be delegated or set in Robot `.labels`) — still fails rendering. Leave delegated keys out of git `.labels` so ArgoCD's client-side apply preserves the cluster value across syncs and releases.

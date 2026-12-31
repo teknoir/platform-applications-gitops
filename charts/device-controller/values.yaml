@@ -328,34 +328,10 @@ platformDeviceApplicationSets:
         ring: dev
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
-  # Demo fleets (plans/kitti-rosbag-fleet-switching.md): switchable examples on vision-station robots via the
-  # delegated label key `demo` (never set in git on the Robot). Each fleet contains only overlays on types/ros-demo
-  # and types/vision; no priority is set because gpu-nvidia overlays different keys.
-  - name: demo-humanoid
-    namespace: teknoir-demo
-    annotations:
-      teknoir.org/display-name: "Demo: Isaac Sim humanoid"
-      teknoir.org/description: "The NVIROS humanoid patrol in Isaac Sim as the camera source (label demo=humanoid; needs an RTX GPU)"
-    selector:
-      matchLabels:
-        demo: humanoid
-        teknoir.org/hw-class: nvidia-rtx
-    applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
-  - name: demo-kitti
-    namespace: teknoir-demo
-    annotations:
-      teknoir.org/display-name: "Demo: KITTI rosbag replay"
-      teknoir.org/description: "A KITTI drive replayed as ROS 2 topics, its stereo cameras as one detected video (label demo=kitti)"
-    selector:
-      matchLabels:
-        demo: kitti
-    applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
-  # Use-case fleets (plans/robot-types-fleets-channels/p2/contract.md): priority 200 (the use-case band).
-  # This pair runs in parallel with demo-humanoid and demo-kitti only during the migration; keep repo_url,
-  # path and revision byte-identical to demo-* so device-controller deduplicates them during the hand-over,
-  # and remove demo-* once vision-station-01 runs on fleet.teknoir.org/use-case.
+  # Use-case fleets (plans/robot-types-fleets-channels/p2/contract.md): switchable workloads on vision-station
+  # robots via the delegated key fleet.teknoir.org/use-case (never set in git on the Robot), at priority 200
+  # (the use-case band). Each fleet contains only overlays on types/ros-demo and types/vision; the folders
+  # keep their historical fleets/demo-* names because the pinned revisions point at them.
   - name: use-humanoid
     namespace: teknoir-demo
     priority: 200
@@ -479,7 +455,7 @@ platformRobotTypes:
     spec:
       # The vision capability (types/vision), then the shared ROS demo base (types/ros-demo: ros 0.1.0 with discovery
       # server, tools pod, identity env, plus the shared NVR camera pipeline template). gpu-nvidia adds x86 images/limits;
-      # a demo=* fleet adds the demo's ROS nodes and cameras.
+      # a use-case fleet adds the workload's ROS nodes and cameras.
       applications:
         - path: types/vision
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
@@ -574,10 +550,7 @@ platformRobots:
   - name: vision-station-01
     namespace: teknoir-demo
     # Delegated to people / the fleet API (teknoir.org/user-labels); never set in labels below.
-    # Both demo and fleet.teknoir.org/use-case are delegated only during the P2 migration
-    # (plans/robot-types-fleets-channels/p2/contract.md).
     userLabels:
-      - demo
       - fleet.teknoir.org/use-case
     labels:
       teknoir.org/hw-class: nvidia-rtx
@@ -586,7 +559,7 @@ platformRobots:
     spec:
       applications:
         # Values-only overlays on types/vision + types/ros-demo and the nvidia-rtx class (f8655244, N1): ros and nvr
-        # moved to the type and the demo-* fleets; only observatory-pipeline, triton and mock-robot stay here.
+        # moved to the type and the use-* fleets; only observatory-pipeline, triton and mock-robot stay here.
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
           revision: f86552440e9457f519aec99dbceae11b76dad5ac
