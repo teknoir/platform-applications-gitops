@@ -63,6 +63,21 @@ spec:
                     GitOpsApplication describes a set of k8s resources to deploy to the device
                     that are sourced from a Git repository following a GitOps model.
                   properties:
+                    channels:
+                      description: |-
+                        Channels optionally sets per-channel revisions (for example early). A
+                        robot whose release.teknoir.org/channel label matches a non-empty entry
+                        runs that revision instead of Revision; robots on stable (or without the
+                        label) run Revision.
+                      properties:
+                        early:
+                          description: |-
+                            Early is the Git revision (branch, tag or commit) deployed to robots on
+                            the early release channel (label release.teknoir.org/channel=early).
+                          maxLength: 255
+                          minLength: 1
+                          type: string
+                      type: object
                     node_role:
                       description: |-
                         NodeRole, when set, runs everything this application renders on the

@@ -2,13 +2,21 @@
 capability name shape, hardware-class alignment, and selector capability guards."""
 import os
 import re
+import shutil
+import subprocess
+import sys
 import unittest
 
 import yaml
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import helpers as H  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 VALUES = os.path.join(ROOT, "charts", "device-controller", "values.yaml")
+CRD_GUARD = os.path.join(ROOT, "charts", "device-controller", "tests", "crd_guard_test.sh")
+CRDS_DIR = os.path.join(ROOT, "charts", "device-controller", "crds")
 CAPABILITY_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 CAPABILITY_PREFIX = "capability.teknoir.org/"
 
@@ -106,6 +114,33 @@ class PlatformRobotsValues(unittest.TestCase):
                     f"{ns}/{name}: selector asks for capabilities {sorted(required)}, "
                     f"which no single RobotType in namespace {ns!r} lists together",
                 )
+
+
+class CrdGuardTest(unittest.TestCase):
+    """crd_guard_test.sh passes on the shipped CRDs and fails when any of the four lacks channels.early."""
+
+    def test_shipped_crds_pass(self):
+        r = subprocess.run(["bash", CRD_GUARD], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_fails_when_any_crd_lacks_channels(self):
+        for fname in ("deviceapplicationsets.yaml", "devices.yaml", "robots.yaml", "robottypes.yaml"):
+            tmp = os.path.join(H.tmpdir(), "crds")
+            shutil.copytree(CRDS_DIR, tmp)
+            target = os.path.join(tmp, fname)
+            with open(target) as fh:
+                doc = yaml.safe_load(fh)
+            for v in doc["spec"]["versions"]:
+                props = (
+                    v["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]
+                    ["applications"]["items"]["properties"]
+                )
+                props.pop("channels", None)
+            with open(target, "w") as fh:
+                yaml.safe_dump(doc, fh)
+            r = subprocess.run(["bash", CRD_GUARD, tmp], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, f"expected {fname} without channels to fail crd_guard_test.sh")
+            self.assertIn("channels.early", r.stderr, fname)
 
 
 if __name__ == "__main__":
