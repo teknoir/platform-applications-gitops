@@ -50,6 +50,10 @@ metadata:
     {{- toYaml $ann | nindent 4 }}
   {{- with .labels }}
   {{- if hasKey . "teknoir.org/managed-by" }}{{ fail "platformRobots[].labels must not set teknoir.org/managed-by: device-controller copies Robot labels onto the Device; the marker is an annotation" }}{{ end }}
+  {{- if hasKey . "release.teknoir.org/channel" }}
+    {{- $ch := index . "release.teknoir.org/channel" }}
+    {{- if not (and (kindIs "string" $ch) (or (eq $ch "early") (eq $ch "stable"))) }}{{ fail (printf "platformRobots[%s].labels[\"release.teknoir.org/channel\"] must be \"early\" or \"stable\" (got %v)" $robot.name $ch) }}{{ end }}
+  {{- end }}
   {{- range $lk, $_ := . }}
     {{- if hasPrefix "capability.teknoir.org/" $lk }}{{ fail (printf "platformRobots[%s].labels must not set %s: capabilities come from the robot type" $robot.name $lk) }}{{ end }}
   {{- end }}
@@ -61,5 +65,11 @@ spec:
   {{- $type := "" }}
   {{- if kindIs "map" $spec }}{{- $type = default "" (index $spec "type") }}{{- end }}
   {{- if not (hasKey $typesByNs (printf "%s/%s" .namespace $type)) }}{{ fail (printf "platformRobots[%s]: spec.type %q is not in platformRobotTypes of namespace %s" .name $type .namespace) }}{{ end }}
+  {{- if and (kindIs "map" $spec) (hasKey $spec "applications") (kindIs "slice" (get $spec "applications")) }}
+    {{- $res := dict }}
+    {{- $_ := include "device-controller.resolveApplications" (dict "demoGitops" $.Values.demoGitops "applications" (get $spec "applications") "object" (printf "platformRobots %s" .name) "out" $res) }}
+    {{- $spec = deepCopy $spec }}
+    {{- $_ := set $spec "applications" $res.applications }}
+  {{- end }}
   {{- $spec | toYaml | nindent 2 }}
 {{- end }}

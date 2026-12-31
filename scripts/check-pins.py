@@ -18,6 +18,10 @@ Checks the rendered manifests of a release (scripts/staging-render.sh output, or
                            or on fleet.teknoir.org/station without priority 300
     das-assignment-keys    a DeviceApplicationSet whose selector names both fleet.teknoir.org/use-case and
                            fleet.teknoir.org/station
+    cr-channels            a DeviceApplicationSet/Device/Robot/RobotType application with invalid channels
+                           (must be {early: <40-hex>} beside a revision)
+    demo-repo-commit       a demo-repo application commit missing from --demo-repo (when --demo-repo is given)
+    demo-repo-path         a demo-repo application path missing or without a direct YAML file (when --demo-repo is given)
   errors once release-policy.yaml has `images: deny`, otherwise warnings
     first-party-unpinned   a first-party image that is not repo:<tag>@sha256:<digest>
     first-party-latest     the same, with :latest or no tag
@@ -30,7 +34,7 @@ Checks the rendered manifests of a release (scripts/staging-render.sh output, or
     excepted               a first-party image covered by an unexpired exception
 
 Usage: check-pins.py [--policy FILE] [--release SHA] [--project teknoir-cloud] [--repo-root DIR]
-                     [--today YYYY-MM-DD] [--json] [--quiet] PATH...
+                     [--demo-repo DIR] [--today YYYY-MM-DD] [--json] [--quiet] PATH...
 Exit status 1 when there is any error. Python 3 stdlib + PyYAML.
 """
 from __future__ import annotations
@@ -40,6 +44,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field, asdict
 
@@ -50,6 +55,7 @@ SHA40 = re.compile(r"^[0-9a-f]{40}$")
 PINNED = re.compile(r"(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 GITOPS_SUFFIX = "platform-applications-gitops"
+DEMO_REPO_URL = "https://github.com/teknoir/teknoir-demo-gitops"
 CR_KINDS = {"DeviceApplicationSet", "Device", "Robot", "RobotType"}
 CHANNEL_SELECTOR_KEY = "release.teknoir.org/channel"
 USE_CASE_SELECTOR_KEY = "fleet.teknoir.org/use-case"
@@ -464,33 +470,253 @@ def _walk_revisions(obj, path=""):
             yield from _walk_revisions(v, f"{path}[{i}]")
 
 
+def _cr_where(d: dict) -> str:
+    meta = d.get("metadata") or {}
+    name = meta.get("name", "?")
+    ns = meta.get("namespace", "")
+    kind = d.get("kind", "?")
+    return f"{kind}/{ns}/{name}" if ns else f"{kind}/{name}"
+
+
 def check_crs(docs: list[tuple[str, dict]], level: str = "warn") -> list[Finding]:
     """Rendered teknoir.org CRs (DeviceApplicationSet, Device, Robot, RobotType) must name a 40-hex commit.
     For DeviceApplicationSet, Robot and RobotType (not Device, which follows its own applications) every
     spec.applications item must also carry a revision: a missing or non-string one follows the repository's
     default branch, so a push there changes devices without a gitops PR (an empty string is left to the
     walker above, which reports it as not 40-hex). level is "warn" or "error" (policy cr_revisions: deny).
+    Whenever an application entry on any of the four kinds sets channels, it must be a mapping with only the
+    key `early` holding a 40-hex commit, beside a revision (always an error).
     Hand-applied CRs are not in the render."""
     out = []
     for _, d in docs:
         kind = d.get("kind")
         if kind in CR_KINDS and str(d.get("apiVersion", "")).startswith("teknoir.org/"):
+            where = _cr_where(d)
             for p, rev in _walk_revisions(d.get("spec") or {}):
                 if not SHA40.match(rev):
                     out.append(Finding(level, "cr-revision", f"revision '{rev}' at spec{p} is not a 40-hex commit",
                                        f"{d['kind']}/{d['metadata'].get('name')}"))
-            if kind in ("DeviceApplicationSet", "Robot", "RobotType"):
-                apps = (d.get("spec") or {}).get("applications")
-                for i, item in enumerate(apps if isinstance(apps, list) else []):
-                    if isinstance(item, dict) and isinstance(item.get("revision"), str):
-                        continue  # "" is still reported as not 40-hex by the walker above
-                    item = item if isinstance(item, dict) else {}
-                    what = item.get("path") or item.get("repo_url")
-                    out.append(Finding(level, "cr-revision",
-                                       f"application {i} ({what}) at spec.applications[{i}] has no revision: "
-                                       f"it follows the repository's default branch",
-                                       f"{kind}/{d['metadata'].get('name')}"))
+            apps = (d.get("spec") or {}).get("applications")
+            for i, item in enumerate(apps if isinstance(apps, list) else []):
+                if kind in ("DeviceApplicationSet", "Robot", "RobotType"):
+                    if not (isinstance(item, dict) and isinstance(item.get("revision"), str)):
+                        item_d = item if isinstance(item, dict) else {}
+                        what = item_d.get("path") or item_d.get("repo_url")
+                        out.append(Finding(level, "cr-revision",
+                                           f"application {i} ({what}) at spec.applications[{i}] has no revision: "
+                                           f"it follows the repository's default branch",
+                                           f"{kind}/{d['metadata'].get('name')}"))
+                if isinstance(item, dict) and "channels" in item:
+                    app_path = item.get("path") or item.get("repo_url") or f"spec.applications[{i}]"
+                    ch = item["channels"]
+                    rev = item.get("revision")
+                    if not isinstance(rev, str) or not rev:
+                        out.append(Finding(
+                            "error", "cr-channels",
+                            f"application {i} ({app_path}) at spec.applications[{i}] sets channels without a revision",
+                            where,
+                        ))
+                    if not isinstance(ch, dict):
+                        out.append(Finding(
+                            "error", "cr-channels",
+                            f"application {i} ({app_path}) at spec.applications[{i}] channels must be an object with only key 'early', got {type(ch).__name__}",
+                            where,
+                        ))
+                    elif set(ch.keys()) != {"early"}:
+                        out.append(Finding(
+                            "error", "cr-channels",
+                            f"application {i} ({app_path}) at spec.applications[{i}] channels must have only key 'early', got {sorted(ch.keys())}",
+                            where,
+                        ))
+                    else:
+                        early = ch.get("early")
+                        if not isinstance(early, str) or not SHA40.match(early):
+                            out.append(Finding(
+                                "error", "cr-channels",
+                                f"application {i} ({app_path}) at spec.applications[{i}] channels.early {early!r} is not a 40-hex commit",
+                                where,
+                            ))
     return out
+
+
+def _norm_repo_url(url) -> str:
+    u = str(url or "").strip().rstrip("/")
+    if u.endswith(".git"):
+        u = u[:-4]
+    return u
+
+
+def _load_demo_gitops_values(repo_root: str | None) -> dict:
+    roots = [repo_root] if repo_root else [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+    for r in roots:
+        val_path = os.path.join(r, "charts", "device-controller", "values.yaml")
+        if os.path.isfile(val_path):
+            try:
+                with open(val_path) as fh:
+                    doc = yaml.safe_load(fh) or {}
+                dg = doc.get("demoGitops")
+                if isinstance(dg, dict):
+                    return dg
+            except (OSError, yaml.YAMLError):
+                pass
+    return {}
+
+
+def _git_local(repo: str, *args: str) -> subprocess.CompletedProcess:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)
+
+
+def check_demo_repo(
+    docs: list[tuple[str, dict]],
+    demo_repo: str,
+    *,
+    repo_root: str | None = None,
+    repo_url: str | None = None,
+) -> tuple[list[Finding], str]:
+    """Verify every rendered CR application entry of demoGitops.repo_url against a local git clone:
+    at revision and at channels.early, the commit exists, the path exists, and it is a YAML file
+    (*.yaml/*.yml) or a folder with at least one *.yaml/*.yml directly in it (sub-folders do not count).
+    Uses local git commands only (no network). Returns (findings, summary_line)."""
+    out: list[Finding] = []
+    dg = _load_demo_gitops_values(repo_root)
+    target_url = _norm_repo_url(repo_url or dg.get("repo_url") or DEMO_REPO_URL)
+
+    if not os.path.isdir(demo_repo) or _git_local(demo_repo, "rev-parse", "--git-dir").returncode != 0:
+        out.append(Finding("error", "demo-repo", f"{demo_repo!r} is not a git repository"))
+        return out, ""
+
+    commit_ok_cache: dict[str, bool] = {}
+    path_cache: dict[tuple[str, str], tuple[bool, str | None, str | None, str | None]] = {}
+
+    def commit_exists(commit: str) -> bool:
+        if commit not in commit_ok_cache:
+            r = _git_local(demo_repo, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+            commit_ok_cache[commit] = (r.returncode == 0)
+        return commit_ok_cache[commit]
+
+    def check_path_at(commit: str, raw_path: str) -> tuple[bool, str | None, str | None, str | None]:
+        norm = raw_path.strip("/")
+        key = (commit, norm)
+        if key in path_cache:
+            return path_cache[key]
+        if not commit_exists(commit):
+            res = (False, None, "demo-repo-commit",
+                   f"path {raw_path!r}: commit {commit} does not exist in {demo_repo}")
+            path_cache[key] = res
+            return res
+        if norm in ("", "."):
+            r = _git_local(demo_repo, "rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}")
+        else:
+            r = _git_local(demo_repo, "rev-parse", "--verify", "--quiet", f"{commit}:{norm}")
+        if r.returncode != 0:
+            res = (False, None, "demo-repo-path", f"path {raw_path!r} does not exist at commit {commit}")
+            path_cache[key] = res
+            return res
+        oid = r.stdout.strip()
+        t = _git_local(demo_repo, "cat-file", "-t", oid)
+        if t.returncode != 0:
+            res = (False, None, "demo-repo-path", f"path {raw_path!r} at commit {commit} could not be inspected")
+            path_cache[key] = res
+            return res
+        obj_type = t.stdout.strip()
+        if obj_type == "blob":
+            if not norm.lower().endswith((".yaml", ".yml")):
+                res = (False, None, "demo-repo-path",
+                       f"path {raw_path!r} at commit {commit} is not a YAML file (*.yaml or *.yml)")
+                path_cache[key] = res
+                return res
+            res = (True, oid, None, None)
+            path_cache[key] = res
+            return res
+        if obj_type == "tree":
+            ls = _git_local(demo_repo, "ls-tree", "-z", oid)
+            has_direct_yaml = False
+            if ls.returncode == 0:
+                for rec in ls.stdout.split("\0"):
+                    if not rec or "\t" not in rec:
+                        continue
+                    meta, fname = rec.split("\t", 1)
+                    parts = meta.split()
+                    if len(parts) >= 2 and parts[1] == "blob" and fname.lower().endswith((".yaml", ".yml")):
+                        has_direct_yaml = True
+                        break
+            if not has_direct_yaml:
+                res = (False, None, "demo-repo-path",
+                       f"path {raw_path!r} at commit {commit} is a folder with no *.yaml or *.yml directly in it")
+                path_cache[key] = res
+                return res
+            res = (True, oid, None, None)
+            path_cache[key] = res
+            return res
+        res = (False, None, "demo-repo-path",
+               f"path {raw_path!r} at commit {commit} has unsupported git object type {obj_type!r}")
+        path_cache[key] = res
+        return res
+
+    checked_paths: set[str] = set()
+    differing_paths: set[str] = set()
+    pair_stable: set[str] = set()
+    pair_early: set[str] = set()
+    had_entry = False
+
+    for _, d in docs:
+        kind = d.get("kind")
+        if kind not in CR_KINDS or not str(d.get("apiVersion", "")).startswith("teknoir.org/"):
+            continue
+        where = _cr_where(d)
+        apps = (d.get("spec") or {}).get("applications")
+        for item in apps if isinstance(apps, list) else []:
+            if not isinstance(item, dict):
+                continue
+            if _norm_repo_url(item.get("repo_url")) != target_url:
+                continue
+            had_entry = True
+            raw_path = str(item.get("path") or "")
+            norm_path = raw_path.strip("/") or "."
+            rev = item.get("revision")
+            ch = item.get("channels")
+            early = ch.get("early") if isinstance(ch, dict) else None
+
+            rev_oid = None
+            early_oid = None
+            if isinstance(rev, str) and SHA40.match(rev):
+                ok, rev_oid, code, msg = check_path_at(rev, raw_path)
+                if not ok:
+                    out.append(Finding("error", code, msg, where))
+            if isinstance(early, str) and SHA40.match(early):
+                if isinstance(rev, str) and SHA40.match(rev):
+                    pair_stable.add(rev)
+                pair_early.add(early)
+                if early == rev:
+                    early_oid = rev_oid
+                else:
+                    ok, early_oid, code, msg = check_path_at(early, raw_path)
+                    if not ok:
+                        out.append(Finding("error", code, msg, where))
+            else:
+                early_oid = rev_oid
+
+            checked_paths.add(norm_path)
+            if rev_oid is not None and early_oid is not None and rev_oid != early_oid:
+                differing_paths.add(norm_path)
+
+    if not had_entry:
+        return out, f"No application entries for {target_url} found in render."
+
+    n = len(checked_paths)
+    if out:
+        summary = ""
+    elif not pair_early:
+        summary = f"All {n} paths of the demo repo exist at their commit. No entry has an early commit, so nothing is compared."
+    else:
+        both = f"{', '.join(sorted(pair_stable))} and {', '.join(sorted(pair_early))}"
+        if differing_paths:
+            summary = (f"Paths of the demo repo that differ at {both} ({len(differing_paths)}/{n}): "
+                       f"{', '.join(sorted(differing_paths))}")
+        else:
+            summary = f"All {n} paths of the demo repo are identical at {both}."
+    return out, summary
 
 
 def _selector_keys(selector) -> set[str]:
@@ -577,7 +803,7 @@ def app_set_changes(live: set[str], candidate: set[str]) -> tuple[list[str], lis
 
 
 def lint(docs, *, policy: dict, release: str | None, project: str, repo_root: str | None, today: dt.date,
-         verbose: bool = False) -> list[Finding]:
+         verbose: bool = False, demo_repo: str | None = None) -> list[Finding]:
     out: list[Finding] = []
     out += check_applications(docs, release, project)
     out += check_plugin_revisions(docs, release)
@@ -590,6 +816,9 @@ def lint(docs, *, policy: dict, release: str | None, project: str, repo_root: st
     out += check_crs(docs, "error" if policy.get("cr_revisions") == "deny" else "warn")
     out += check_das_bands(docs)
     out += check_profiles(docs)
+    if demo_repo:
+        demo_findings, _ = check_demo_repo(docs, demo_repo, repo_root=repo_root)
+        out += demo_findings
     return out
 
 
@@ -601,6 +830,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--project", default="teknoir-cloud")
     ap.add_argument("--repo-root", help="checkout whose charts/*/Chart.yaml and plugins/charts/*/Chart.yaml dependencies "
                                         "and fleet/*.yaml pointers are checked")
+    ap.add_argument("--demo-repo", help="local git clone of teknoir-demo-gitops to verify commits, paths, direct YAML "
+                                        "files and stable/early diffs (no network)")
     ap.add_argument("--today", help="YYYY-MM-DD (default: today, for the exception expiry)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--quiet", action="store_true", help="only errors")
@@ -608,8 +839,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-v", "--verbose", action="store_true", help="list every third-party image without a digest")
     a = ap.parse_args(argv)
     today = dt.date.fromisoformat(a.today) if a.today else dt.date.today()
-    findings = lint(load_docs(a.paths), policy=load_policy(a.policy), release=a.release, project=a.project,
+    docs = load_docs(a.paths)
+    findings = lint(docs, policy=load_policy(a.policy), release=a.release, project=a.project,
                     repo_root=a.repo_root, today=today, verbose=a.verbose)
+    demo_summary = ""
+    if a.demo_repo:
+        demo_findings, demo_summary = check_demo_repo(docs, a.demo_repo, repo_root=a.repo_root)
+        findings += demo_findings
     if a.only:
         only = {c.strip() for c in a.only.split(",") if c.strip()}
         findings = [f for f in findings if f.code in only]
@@ -620,6 +856,8 @@ def main(argv: list[str] | None = None) -> int:
         for f in findings:
             if not a.quiet or f.level == "error":
                 print(f.line())
+        if demo_summary and not a.quiet:
+            print(demo_summary)
         print(f"check-pins: {len(errors)} error(s), {sum(f.level == 'warn' for f in findings)} warning(s), "
               f"{sum(f.level == 'info' for f in findings)} excepted")
     return 1 if errors else 0

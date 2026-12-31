@@ -8,7 +8,7 @@ Rollback is a revert PR to `main`, which Kargo ships the same way.
 | Script | What |
 |---|---|
 | `staging-render.sh` | renders a release like ArgoCD (root, children with their `helm.valueFiles` and parameters, profile-plugin charts); cached by chart tree and value-file content under `~/.cache/gitops-render` |
-| `check-pins.py` | the lint over the rendered manifests (revision, digest pins, CR revisions, round-trip stability, and DeviceApplicationSet selector/priority-band guards: no `release.teknoir.org/channel` selector, `fleet.teknoir.org/use-case` at priority 200, `fleet.teknoir.org/station` at priority 300, and never both in one selector); `release-policy.yaml` holds its rules and the dated exceptions |
+| `check-pins.py` | the lint over the rendered manifests (revision, digest pins, CR revisions and `channels: {early: <40-hex>}`, round-trip stability, and DeviceApplicationSet selector/priority-band guards: no `release.teknoir.org/channel` selector, `fleet.teknoir.org/use-case` at priority 200, `fleet.teknoir.org/station` at priority 300, and never both in one selector); `--demo-repo <clone>` verifies every `demoGitops` repo entry at `revision` and `channels.early` against a local clone (commit exists, path exists, YAML file or folder with a direct `*.yaml`/`*.yml`, and whether all listed paths are identical or which differ; local git only, optional so CI is unchanged); `release-policy.yaml` holds its rules and the dated exceptions |
 | `pin-image` | pins a Teknoir-built image as `tag@sha256:digest` in the group's `pins/<group>.yaml` (or, for a row with `values_files` such as `ci-runner`, at the same key in each of those chart values files; or the chart values of a third party image; `scripts/images.yaml` lists them all); `--adopt-running`. A `wg-hub` pin changes only the tag (`hub.image.leaderElection` stays true) |
 | `watch.py` | the staging watch (`.github/workflows/watch.yml`, every 15 min once `vars.STAGING_WATCH` is `'true'`): an unverified default-branch commit older than 45 min, a `verified/*` tag without `freight=`, and `.github/rulesets/*.json` drifting from the live rulesets, each as one idempotent issue; `--dry-run` prints instead of calling gh |
 | `tests/` | `tests/run.sh` runs everything below |
@@ -16,6 +16,7 @@ Rollback is a revert PR to `main`, which Kargo ships the same way.
 ```
 scripts/staging-render.sh --tree . --release <sha> --out /path/to/render
 python3 scripts/check-pins.py --release <sha> --repo-root . /path/to/render
+python3 scripts/check-pins.py --repo-root . --demo-repo /path/to/teknoir-demo-gitops /path/to/render
 scripts/pin-image <component>=<tag> --pr        # a merged pin PR is shipped by Kargo
 ```
 

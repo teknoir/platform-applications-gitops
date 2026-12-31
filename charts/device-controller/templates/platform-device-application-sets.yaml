@@ -47,8 +47,9 @@ spec:
   selector:
     {{- toYaml $entry.selector | nindent 4 }}
   applications:
+  {{- $apps := $entry.applications }}
   {{- if $class }}
-    {{- $apps := list }}
+    {{- $apps = list }}
     {{- range $entry.applications }}
     {{- $item := deepCopy . }}
     {{- if hasKey $item "revision" }}
@@ -57,8 +58,12 @@ spec:
     {{- $_ := set $item "revision" $rev }}
     {{- $apps = append $apps $item }}
     {{- end }}
-    {{- toYaml $apps | nindent 4 }}
+  {{- end }}
+  {{- if kindIs "slice" $apps }}
+    {{- $res := dict }}
+    {{- $_ := include "device-controller.resolveApplications" (dict "demoGitops" $.Values.demoGitops "applications" $apps "object" (printf "platformDeviceApplicationSets %s" $entry.name) "out" $res) }}
+    {{- toYaml $res.applications | nindent 4 }}
   {{- else }}
-    {{- toYaml $entry.applications | nindent 4 }}
+    {{- toYaml $apps | nindent 4 }}
   {{- end }}
 {{- end }}
