@@ -13,11 +13,11 @@ values:
   - ../../../fleet/nvidia-rtx.yaml
   - ../../../fleet/raspberry-pi.yaml
 tests:
-  - it: keeps the eight default DAS documents, including demo-humanoid and demo-kitti and without the retired demo-test and mock-vision
+  - it: keeps the ten default DAS documents, including demo-humanoid, demo-kitti, use-humanoid and use-kitti and without the retired demo-test and mock-vision
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 8}
+      - hasDocuments: {count: 10}
       - notMatchRegex: {path: metadata.name, pattern: '^(demo-test|mock-vision)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
@@ -185,6 +185,47 @@ tests:
           value:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
 
+  - it: renders use-humanoid at priority 200 for fleet.teknoir.org/use-case=humanoid with RTX and ROS capabilities
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: use-humanoid}
+    asserts:
+      - equal: {path: metadata.namespace, value: teknoir-demo}
+      - equal: {path: spec.priority, value: 200}
+      - equal:
+          path: spec.selector
+          value:
+            matchLabels:
+              fleet.teknoir.org/use-case: humanoid
+              capability.teknoir.org/nvidia-rtx: "true"
+              capability.teknoir.org/ros: "true"
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Isaac Sim humanoid"}
+      - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "A humanoid patrols a warehouse in the Isaac Sim simulator, with its cameras"}
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid, revision: f86552440e9457f519aec99dbceae11b76dad5ac}
+
+  - it: renders use-kitti at priority 200 for fleet.teknoir.org/use-case=kitti with ROS capability
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: use-kitti}
+    asserts:
+      - equal: {path: metadata.namespace, value: teknoir-demo}
+      - equal: {path: spec.priority, value: 200}
+      - equal:
+          path: spec.selector
+          value:
+            matchLabels:
+              fleet.teknoir.org/use-case: kitti
+              capability.teknoir.org/ros: "true"
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "KITTI rosbag replay"}
+      - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "A recorded KITTI drive replayed as live ROS topics and stereo video"}
+      - equal:
+          path: spec.applications
+          value:
+            - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti, revision: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e}
+
   - it: renders ring-dev on the robots labelled ring=dev, without node_role or priority (G6)
     templates:
       - templates/platform-device-application-sets.yaml
@@ -197,14 +238,15 @@ tests:
           value:
             - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev, revision: e52476414f420d841687bfc885c2a33fa818536d}
 
-  - it: puts vision-station-01 in the development ring and delegates the demo label (A4)
+  - it: puts vision-station-01 in the development ring and delegates demo and fleet.teknoir.org/use-case (A4, P2)
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-01}
     asserts:
       - equal: {path: 'metadata.labels.ring', value: dev}
       - notExists: {path: 'metadata.labels.demo'}
-      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: demo}
+      - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "demo,fleet.teknoir.org/use-case"}
 
   - it: puts mobile-01 in the development ring (G3)
     templates:

@@ -13,6 +13,11 @@ Checks the rendered manifests of a release (scripts/staging-render.sh output, or
     exception-expired      an exception of release-policy.yaml past its date
     app-not-roundtrip-stable  a rendered Application with a field that ArgoCD's Go types drop when they write the
                            object back (an empty `sources: []`, an empty-string/null/empty-list omitempty field)
+    das-channel-selector   a DeviceApplicationSet whose selector names release.teknoir.org/channel
+    das-priority-band      a DeviceApplicationSet selecting on fleet.teknoir.org/use-case without priority 200,
+                           or on fleet.teknoir.org/station without priority 300
+    das-assignment-keys    a DeviceApplicationSet whose selector names both fleet.teknoir.org/use-case and
+                           fleet.teknoir.org/station
   errors once release-policy.yaml has `images: deny`, otherwise warnings
     first-party-unpinned   a first-party image that is not repo:<tag>@sha256:<digest>
     first-party-latest     the same, with :latest or no tag
@@ -46,6 +51,11 @@ PINNED = re.compile(r"(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 GITOPS_SUFFIX = "platform-applications-gitops"
 CR_KINDS = {"DeviceApplicationSet", "Device", "Robot", "RobotType"}
+CHANNEL_SELECTOR_KEY = "release.teknoir.org/channel"
+USE_CASE_SELECTOR_KEY = "fleet.teknoir.org/use-case"
+STATION_SELECTOR_KEY = "fleet.teknoir.org/station"
+USE_CASE_PRIORITY = 200
+STATION_PRIORITY = 300
 POD_PATHS = {  # kind -> path to the PodSpec
     "Pod": ("spec",),
     "Deployment": ("spec", "template", "spec"),
@@ -483,6 +493,62 @@ def check_crs(docs: list[tuple[str, dict]], level: str = "warn") -> list[Finding
     return out
 
 
+def _selector_keys(selector) -> set[str]:
+    """Label keys referenced by a Kubernetes LabelSelector (matchLabels and matchExpressions)."""
+    keys: set[str] = set()
+    if not isinstance(selector, dict):
+        return keys
+    ml = selector.get("matchLabels")
+    if isinstance(ml, dict):
+        keys.update(str(k) for k in ml.keys())
+    me = selector.get("matchExpressions")
+    if isinstance(me, list):
+        for expr in me:
+            if isinstance(expr, dict) and expr.get("key") is not None:
+                keys.add(str(expr["key"]))
+    return keys
+
+
+def check_das_bands(docs: list[tuple[str, dict]]) -> list[Finding]:
+    """Enforce DeviceApplicationSet selector and priority-band rules on rendered teknoir.org CRs:
+    - release.teknoir.org/channel is never allowed in a DAS selector;
+    - fleet.teknoir.org/use-case and fleet.teknoir.org/station may not appear together in one selector;
+    - fleet.teknoir.org/use-case selectors must sit at priority 200;
+    - fleet.teknoir.org/station selectors must sit at priority 300."""
+    out: list[Finding] = []
+    for _, d in docs:
+        if d.get("kind") != "DeviceApplicationSet" or not str(d.get("apiVersion", "")).startswith("teknoir.org/"):
+            continue
+        meta = d.get("metadata") or {}
+        name = meta.get("name", "?")
+        ns = meta.get("namespace", "")
+        where = f"DeviceApplicationSet/{ns}/{name}" if ns else f"DeviceApplicationSet/{name}"
+        spec = d.get("spec") or {}
+        keys = _selector_keys(spec.get("selector"))
+        if CHANNEL_SELECTOR_KEY in keys:
+            out.append(Finding("error", "das-channel-selector",
+                               f"selector must not reference {CHANNEL_SELECTOR_KEY}", where))
+        has_use_case = USE_CASE_SELECTOR_KEY in keys
+        has_station = STATION_SELECTOR_KEY in keys
+        prio = spec.get("priority")
+        if has_use_case and has_station:
+            out.append(Finding("error", "das-assignment-keys",
+                               f"selector names both {USE_CASE_SELECTOR_KEY} and {STATION_SELECTOR_KEY}", where))
+        elif has_use_case:
+            if isinstance(prio, bool) or prio != USE_CASE_PRIORITY:
+                got = "unset (default 0)" if prio is None else repr(prio)
+                out.append(Finding("error", "das-priority-band",
+                                   f"selector names {USE_CASE_SELECTOR_KEY} with priority {got}, want {USE_CASE_PRIORITY}",
+                                   where))
+        elif has_station:
+            if isinstance(prio, bool) or prio != STATION_PRIORITY:
+                got = "unset (default 0)" if prio is None else repr(prio)
+                out.append(Finding("error", "das-priority-band",
+                                   f"selector names {STATION_SELECTOR_KEY} with priority {got}, want {STATION_PRIORITY}",
+                                   where))
+    return out
+
+
 def check_profiles(docs: list[tuple[str, dict]]) -> list[Finding]:
     out = []
     for _, d in docs:
@@ -522,6 +588,7 @@ def lint(docs, *, policy: dict, release: str | None, project: str, repo_root: st
         out += check_fleet_pointers(repo_root)
     out += check_images(collect_images(docs), policy, today, verbose)
     out += check_crs(docs, "error" if policy.get("cr_revisions") == "deny" else "warn")
+    out += check_das_bands(docs)
     out += check_profiles(docs)
     return out
 
