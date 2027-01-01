@@ -15,12 +15,12 @@ set:
     stable: a111111111111111111111111111111111111111
     early: b222222222222222222222222222222222222222
 tests:
-  - it: keeps the eight default DAS documents, including use-humanoid and use-kitti and without the retired demo-humanoid, demo-kitti, demo-test and mock-vision
+  - it: keeps the seven default DAS documents, including use-humanoid and use-kitti and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision and ring-early
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 8}
-      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision)$'}
+      - hasDocuments: {count: 7}
+      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|ring-early)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
           value: Prune=false,Delete=false
@@ -136,22 +136,6 @@ tests:
           value:
             - path: types/vision
               repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
-              revision: a111111111111111111111111111111111111111
-              channels: {early: b222222222222222222222222222222222222222}
-
-  - it: renders ring-early with priority 10 on the robots labelled ring=early, from the demoGitops pair
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector: {path: metadata.name, value: ring-early}
-    asserts:
-      - equal: {path: spec.priority, value: 10}
-      - equal: {path: spec.selector, value: {matchLabels: {ring: early}}}
-      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: Early ring}
-      - equal:
-          path: spec.applications
-          value:
-            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
-              path: fleets/ring-early
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
@@ -462,7 +446,7 @@ tests:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
     asserts:
-      - equal: {path: metadata.labels, value: {ring: early, site: karlstad, teknoir.org/hw-class: jetson-orin}}
+      - equal: {path: metadata.labels, value: {site: karlstad, teknoir.org/hw-class: jetson-orin}}
       - equal: {path: 'metadata.annotations["teknoir.org/managed-by"]', value: gitops}
 
   - it: refuses a Robot entry that sets teknoir.org/managed-by as a label

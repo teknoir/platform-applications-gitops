@@ -303,20 +303,6 @@ platformDeviceApplicationSets:
       # The whole class folder: the GPU exporter plus the Jetson NVR, Triton and pipeline images and limits
       # (overlays on types/vision).
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson}
-  # The early rollout ring: the robots labelled ring=early take the next build first. priority 10 makes it win
-  # over the class fleet where both set a key (the gpu-metrics-app tag). It carries only what differs from the
-  # class (fleets/ring-early); the class paths come from gpu-jetson.
-  - name: ring-early
-    namespace: teknoir-demo
-    priority: 10
-    annotations:
-      teknoir.org/display-name: Early ring
-      teknoir.org/description: The robots that take the next build first (label ring=early); wins over the hardware-class fleets
-    selector:
-      matchLabels:
-        ring: early
-    applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-early}
   # The development ring: devstudio and a pinned Jupyter on the robots people develop on (label ring=dev), on the
   # robot's k3s server. No node_role: the charts select node-role.kubernetes.io/control-plane, which every robot's
   # server has (teknoir.org/node-role is set only when a node first registers).
@@ -572,7 +558,6 @@ platformRobots:
     labels:
       teknoir.org/hw-class: jetson-orin
       site: karlstad
-      ring: early
     spec:
       applications:
         # Values-only overlays on types/vision and the Jetson class.

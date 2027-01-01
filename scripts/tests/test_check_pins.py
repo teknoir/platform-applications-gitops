@@ -496,7 +496,7 @@ class DasBands(unittest.TestCase):
 
     def test_non_assignment_and_other_groups_pass(self):
         docs = [
-            self.das({"matchLabels": {"ring": "early"}}, priority=10),
+            self.das({"matchLabels": {"group": "alpha"}}, priority=10),
             self.das({"matchLabels": {"demo": "kitti"}}),
             self.das({"matchLabels": {"release.teknoir.org/channel": "canary"}}, api="other.io/v1"),
         ]
@@ -570,14 +570,14 @@ class CrChannels(unittest.TestCase):
         for bad_early in ("main", "", "A" * 40, "1234", 123, None):
             doc = self.app_cr("DeviceApplicationSet", {
                 "repo_url": CP.DEMO_REPO_URL,
-                "path": "fleets/ring-early",
+                "path": "fleets/fleet-a",
                 "revision": SHA,
                 "channels": {"early": bad_early},
-            }, name="ring-early")
+            }, name="fleet-a")
             f = CP.check_crs([doc])
             self.assertEqual(codes(f, "error"), ["cr-channels"], bad_early)
-            self.assertIn("DeviceApplicationSet/teknoir-demo/ring-early", f[0].where)
-            self.assertIn("fleets/ring-early", f[0].message)
+            self.assertIn("DeviceApplicationSet/teknoir-demo/fleet-a", f[0].where)
+            self.assertIn("fleets/fleet-a", f[0].message)
 
     def test_channels_requires_revision_beside_it_including_on_device(self):
         for kind in ("DeviceApplicationSet", "Robot", "RobotType", "Device"):
