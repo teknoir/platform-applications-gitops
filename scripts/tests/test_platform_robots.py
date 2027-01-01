@@ -45,7 +45,7 @@ CAMERA_USE_CASE_FOLDERS = frozenset({
 HW_FOLDER_PREFIX = "types/hw-"
 GPU_METRICS_FOLDER = "types/gpu-metrics/"
 GPU_PROMETHEUS = GPU_METRICS_FOLDER + "prometheus.yaml"
-HARDWARE_TYPES = frozenset({"vision-station-jetson", "mobile-robot"})
+HARDWARE_TYPES = frozenset({"vision-station-jetson", "mobile-robot", "vision-station"})
 
 
 def load_values():
