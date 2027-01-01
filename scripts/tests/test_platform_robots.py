@@ -35,11 +35,61 @@ EXPECTED_MOCKS = {
 }
 CAPABILITY_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 CAPABILITY_PREFIX = "capability.teknoir.org/"
+USE_CASE_KEY = "fleet.teknoir.org/use-case"
+CAMERA_USE_CASE_FOLDERS = frozenset({
+    "fleets/demo-humanoid",
+    "fleets/demo-kitti",
+    "fleets/surveillance",
+    "fleets/lab-arm",
+})
 
 
 def load_values():
     with open(VALUES) as fh:
         return yaml.safe_load(fh)
+
+
+def _selector_has_key(selector, key):
+    if not isinstance(selector, dict):
+        return False
+    match_labels = selector.get("matchLabels")
+    if isinstance(match_labels, dict) and key in match_labels:
+        return True
+    match_exprs = selector.get("matchExpressions")
+    if isinstance(match_exprs, list):
+        for expr in match_exprs:
+            if isinstance(expr, dict) and expr.get("key") == key:
+                return True
+    return False
+
+
+def _use_case_fleet_errors(das_list):
+    """Validate application ordering and apps/vision presence on fleets selecting fleet.teknoir.org/use-case."""
+    errors = []
+    for das in das_list:
+        if not _selector_has_key(das.get("selector"), USE_CASE_KEY):
+            continue
+        ns = das.get("namespace", "")
+        name = das.get("name", "?")
+        paths = [str(app.get("path") or "").strip("/") for app in (das.get("applications") or [])]
+
+        seen_non_app = False
+        for path in paths:
+            if path.startswith("apps/"):
+                if seen_non_app:
+                    errors.append(
+                        f"{ns}/{name}: {path!r} must come before non-apps/* entries "
+                        f"(apps/* bases set empty defaults such as instances: [] and would wipe overlays); got {paths}"
+                    )
+            else:
+                seen_non_app = True
+
+        camera_folders = [p for p in paths if p in CAMERA_USE_CASE_FOLDERS]
+        if camera_folders and "apps/vision" not in paths:
+            errors.append(
+                f"{ns}/{name}: lists camera folder(s) {camera_folders} without 'apps/vision'; got {paths}"
+            )
+    return errors
 
 
 def _selector_capabilities(selector):
@@ -166,6 +216,64 @@ class PlatformRobotsValues(unittest.TestCase):
 
         self.assertEqual(found_mocks, expected_mocks, "expected both mock-io and mock-telemetry to keep their own revision")
         self.assertGreater(found_from_pair, 0, "expected demo-repo entries using demoGitops")
+
+    def test_use_case_fleets_list_apps_first_and_camera_fleets_include_apps_vision(self):
+        # Guard: apps/vision sets instances: [] and base streams, so listing it after a use-case
+        # overlay folder would wipe cameras; every camera use-case fleet must list apps/vision first.
+        use_case_fleets = [
+            d for d in self.das_list if _selector_has_key(d.get("selector"), USE_CASE_KEY)
+        ]
+        self.assertTrue(use_case_fleets, "expected at least one fleet selecting fleet.teknoir.org/use-case")
+        self.assertEqual(_use_case_fleet_errors(self.das_list), [])
+        shipped_paths = {
+            str(app.get("path") or "").strip("/")
+            for d in use_case_fleets
+            for app in (d.get("applications") or [])
+        }
+        self.assertTrue(
+            CAMERA_USE_CASE_FOLDERS <= shipped_paths,
+            f"expected shipped use-case fleets to cover {sorted(CAMERA_USE_CASE_FOLDERS)}, got {sorted(shipped_paths)}",
+        )
+
+    def test_use_case_fleet_guard_rejects_bad_order_and_missing_apps_vision(self):
+        bad_order = [{
+            "name": "use-bad-order",
+            "namespace": "teknoir-demo",
+            "selector": {"matchLabels": {USE_CASE_KEY: "kitti"}},
+            "applications": [
+                {"path": "fleets/demo-kitti"},
+                {"path": "apps/vision"},
+            ],
+        }]
+        errs = _use_case_fleet_errors(bad_order)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("must come before", errs[0])
+
+        missing_vision = [{
+            "name": "use-no-vision",
+            "namespace": "teknoir-demo",
+            "selector": {"matchExpressions": [{"key": USE_CASE_KEY, "operator": "In", "values": ["lab-arm"]}]},
+            "applications": [{"path": "fleets/lab-arm"}],
+        }]
+        errs = _use_case_fleet_errors(missing_vision)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("without 'apps/vision'", errs[0])
+
+        ok = [
+            {
+                "name": "use-other",
+                "namespace": "teknoir-demo",
+                "selector": {"matchLabels": {USE_CASE_KEY: "other"}},
+                "applications": [{"path": "apps/other"}, {"path": "fleets/other"}],
+            },
+            {
+                "name": "not-use-case",
+                "namespace": "teknoir-demo",
+                "selector": {"matchLabels": {"ring": "dev"}},
+                "applications": [{"path": "fleets/demo-kitti"}, {"path": "apps/vision"}],
+            },
+        ]
+        self.assertEqual(_use_case_fleet_errors(ok), [])
 
     def _render_platform_crs(self, extra_sets=()):
         cmd = ["helm", "template", "device-controller", CHART_DIR]

@@ -316,10 +316,11 @@ platformDeviceApplicationSets:
         ring: dev
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/ring-dev}
-  # Use-case fleets (charts/device-controller/ROBOTS.md): switchable workloads on vision-station robots via the
-  # delegated key fleet.teknoir.org/use-case (never set in git on the Robot), at priority 200 (the use-case
-  # band). Each fleet contains only overlays on types/ros-demo and types/vision; the folders keep their
-  # historical fleets/demo-* names in teknoir-demo-gitops.
+  # Use-case fleets (charts/device-controller/ROBOTS.md): switchable workloads via the delegated key
+  # fleet.teknoir.org/use-case (never set in git on the Robot), at priority 200 (the use-case band).
+  # Each vision use-case fleet lists apps/vision first (the four vision charts with instances: []), followed
+  # by its own fleets/<use-case> overlay (use-humanoid and use-kitti keep their historical fleets/demo-*
+  # folder names in teknoir-demo-gitops).
   - name: use-humanoid
     namespace: teknoir-demo
     priority: 200
@@ -332,6 +333,7 @@ platformDeviceApplicationSets:
         capability.teknoir.org/nvidia-rtx: "true"
         capability.teknoir.org/ros: "true"
     applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-humanoid}
   - name: use-kitti
     namespace: teknoir-demo
@@ -344,7 +346,36 @@ platformDeviceApplicationSets:
         fleet.teknoir.org/use-case: kitti
         capability.teknoir.org/ros: "true"
     applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/demo-kitti}
+  - name: use-surveillance
+    namespace: teknoir-demo
+    priority: 200
+    annotations:
+      teknoir.org/display-name: "Surveillance patrol"
+      teknoir.org/description: "The patrol video as a camera, with detection, recording and alerts. No loitering alerts, because the camera moves."
+    selector:
+      matchLabels:
+        fleet.teknoir.org/use-case: surveillance
+        capability.teknoir.org/jetson-orin: "true"
+        capability.teknoir.org/vision: "true"
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/surveillance}
+  - name: use-lab-arm
+    namespace: teknoir-demo
+    priority: 200
+    annotations:
+      teknoir.org/display-name: "Lab robot arm"
+      teknoir.org/description: "The arm video as a camera, with detection, recording and alerts."
+    selector:
+      matchLabels:
+        fleet.teknoir.org/use-case: lab-arm
+        capability.teknoir.org/jetson-orin: "true"
+        capability.teknoir.org/vision: "true"
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/lab-arm}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -484,8 +515,8 @@ platformRobotTypes:
             teknoir.org/gpu: jetson
           role: vision
 # Robots every install gets (templates/platform-robots.yaml), same shape; spec.type names a RobotType.
-# The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24; the lab-robot NVR,
-# Triton and demo camera since 2026-12-01).
+# The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24; mobile-01,
+# vision-station-01 and vision-station-02 get their vision apps and cameras from a delegated use-case fleet).
 # teknoir.org/hw-class (CI v4 P8.5): the hardware class of the Robot's device. device-controller copies Robot labels
 # onto the Device, and the class DAS (gpu-jetson, gpu-nvidia) select on it. Classes: jetson-orin, nvidia-rtx, raspberry-pi.
 # userLabels: label keys people may change on this Robot through the fleet API (teknoir.org/user-labels); never also in labels.
@@ -493,8 +524,10 @@ platformRobots:
   - name: mobile-01
     namespace: teknoir-demo
     # Delegated to people / the fleet API (teknoir.org/user-labels): lets operators switch
-    # release.teknoir.org/channel (early/stable) without a gitops PR; never set in labels below.
+    # fleet.teknoir.org/use-case and release.teknoir.org/channel (early/stable) without a gitops PR;
+    # never set in labels below.
     userLabels:
+      - fleet.teknoir.org/use-case
       - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: jetson-orin
@@ -503,8 +536,9 @@ platformRobots:
       ring: dev
     spec:
       applications:
-        # Values-only overlays on the mobile-robot type and the jetson-orin class. whoami left
-        # git: it is a local item on the robot (teknoir-demo-gitops local/mobile-01/whoami.yaml).
+        # Per-robot identity only (mock-robot and observatory-pipeline deviceID, overlaying the use-case
+        # fleet); vision apps and cameras come from the delegated use-case fleet. whoami left git: it is
+        # a local item on the robot (teknoir-demo-gitops local/mobile-01/whoami.yaml).
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       device: orin-agx-32gb-se
@@ -542,8 +576,9 @@ platformRobots:
       ring: dev
     spec:
       applications:
-        # Values-only overlays on types/vision + types/ros-demo and the nvidia-rtx class: ros and nvr
-        # live in the type and the use-* fleets; only observatory-pipeline, triton and mock-robot stay here.
+        # Per-robot overlays only (mock-robot, observatory-pipeline deviceID/DEBUG, triton
+        # NodePorts/loadModels): vision apps and cameras come from the use-* fleets, and the ROS base
+        # from types/ros-demo.
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       device: rtx2000-ada-128gb-se
@@ -554,13 +589,15 @@ platformRobots:
   - name: vision-station-02
     namespace: teknoir-demo
     userLabels:
+      - fleet.teknoir.org/use-case
       - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: jetson-orin
       site: karlstad
     spec:
       applications:
-        # Values-only overlays on types/vision and the Jetson class.
+        # Per-robot identity only (mock-robot and observatory-pipeline deviceID, overlaying the use-case
+        # fleet); vision apps and cameras come from the delegated use-case fleet.
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       device: orin-agx-64gb-se
