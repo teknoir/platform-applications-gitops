@@ -17,7 +17,7 @@
   the render before moving a commit to verify that every referenced path exists with a direct YAML file at both
   commits and to see which paths differ.
 
-Rollout rules for moving the pair (the full round and checks are described in the `teknoir-demo-gitops` README):
+Rollout rules for moving the pair (the full round and checks are described in the `teknoir-demo-gitops` README). Moving either commit in `demoGitops` is one changed line in `charts/device-controller/values.yaml`:
 
 1. Move `early` only while **no robot is on early** (wait for the verified release before switching the first robot).
 2. Put robots on `early` one at a time — on the robot's page in Backstage (Release channel) or through the fleet API
