@@ -47,7 +47,7 @@ the base chart.
 
 ## Use-case fleets, priority bands and delegated labels (`userLabels`)
 
-Use-case fleets (`use-humanoid`, `use-kitti`, `use-surveillance` and `use-lab-arm` in
+Use-case fleets (`use-humanoid`, `use-kitti`, `use-surveillance`, `use-lab-arm` and `use-camera-comparison` in
 `charts/device-controller/values.yaml`) select on `fleet.teknoir.org/use-case` together with the capability
 labels their workload requires (for example `capability.teknoir.org/ros: "true"` and
 `capability.teknoir.org/nvidia-rtx: "true"` for `use-humanoid`). `use-surveillance` and `use-lab-arm` need only
@@ -59,6 +59,11 @@ Each vision use-case fleet brings the four vision apps itself (`apps/vision`), f
 folder (`fleets/demo-humanoid`, `fleets/demo-kitti`, `fleets/surveillance`, `fleets/lab-arm`) with the
 cameras, videos, streams and (where applicable) ROS nodes.
 
+`use-camera-comparison` ("Camera comparison") shows the two lab cameras as live video and nothing else. It lists
+`apps/camera-relay` (`nvr` as a relay with an empty camera list) and then `fleets/camera-comparison` (the two
+cameras), never `apps/vision`, and selects on the use-case label only: every robot can relay (Raspberry Pi,
+Jetson and RTX). The login of these two cameras stands in `teknoir-demo-gitops` as an exception (its README).
+
 - **Order rule (`apps/*` first)**: in every fleet whose selector references `fleet.teknoir.org/use-case`,
   all `apps/*` entries must come before the other entries (`fleets/*`). `apps/vision` sets `instances: []`
   and base streams, so listing it after the use-case overlay folder would remove the cameras.
@@ -66,7 +71,7 @@ cameras, videos, streams and (where applicable) ROS nodes.
   lists `apps/vision`.
 - **No use case, no cameras**: once a robot runs the new `teknoir-demo-gitops` version (where `types/vision`
   holds only marked stubs and camera lists live only in the use-case fleets), a robot without
-  `fleet.teknoir.org/use-case` has none of the four vision apps and no cameras — every hardware and robot
+  `fleet.teknoir.org/use-case` has none of the four vision apps and no cameras (`sensor-unit-01` has no relay) — every hardware and robot
   overlay on those charts carries `teknoir.org/only-with-app: "true"` and is skipped cleanly (on
   `vision-station-01`, `types/ros-demo` keeps `ros-tools` and the discovery server; GPU metrics, dev tools
   and mocks stay).
@@ -87,9 +92,8 @@ Because staging `platformRobots` are GitOps-managed (`teknoir.org/managed-by: gi
 UI edits by default. To allow people to switch a robot's use case or release channel from the robot page (or
 `PUT <teamspace>/robots/<name>/assignment/use-case` and `PUT <teamspace>/robots/<name>/assignment/channel`) without
 fighting ArgoCD, declare `userLabels` on that robot in `charts/device-controller/values.yaml`. All four demo robots
-(`mobile-01`, `sensor-unit-01`, `vision-station-01`, `vision-station-02`) delegate `release.teknoir.org/channel`, and
-the three vision robots (`mobile-01`, `vision-station-01`, `vision-station-02`) also delegate
-`fleet.teknoir.org/use-case` (`sensor-unit-01` delegates only `release.teknoir.org/channel`):
+(`mobile-01`, `sensor-unit-01`, `vision-station-01`, `vision-station-02`) delegate `release.teknoir.org/channel` and
+`fleet.teknoir.org/use-case`:
 
 ```yaml
 platformRobots:

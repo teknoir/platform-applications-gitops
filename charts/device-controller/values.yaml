@@ -296,7 +296,8 @@ platformDeviceApplicationSets:
   # fleet.teknoir.org/use-case (never set in git on the Robot), at priority 200 (the use-case band).
   # Each vision use-case fleet lists apps/vision first (the four vision charts with instances: []), followed
   # by its own fleets/<use-case> overlay (use-humanoid and use-kitti keep their historical fleets/demo-*
-  # folder names in teknoir-demo-gitops).
+  # folder names in teknoir-demo-gitops). use-camera-comparison is a relay only: apps/camera-relay (nvr with
+  # instances: []) instead of apps/vision, and no capability, because every robot can relay.
   - name: use-humanoid
     namespace: teknoir-demo
     priority: 200
@@ -350,6 +351,18 @@ platformDeviceApplicationSets:
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/lab-arm}
+  - name: use-camera-comparison
+    namespace: teknoir-demo
+    priority: 200
+    annotations:
+      teknoir.org/display-name: "Camera comparison"
+      teknoir.org/description: "The two lab cameras as live video, side by side."
+    selector:
+      matchLabels:
+        fleet.teknoir.org/use-case: camera-comparison
+    applications:
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/camera-relay}
+      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/camera-comparison}
   # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
   # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
   # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
@@ -425,8 +438,8 @@ platformRobotTypes:
   - name: sensor-unit
     namespace: teknoir-demo
     spec:
-      # The Pi's camera relay (teknoir-demo-gitops types/sensor-unit): nvr as a relay only, Pi-sized; a robot adds
-      # its cameras, and the camera login is an override on the Device, never in git.
+      # The Pi-sized values of the camera relay (teknoir-demo-gitops types/sensor-unit). The relay and its cameras
+      # come from a use case (use-camera-comparison).
       applications:
         - path: types/sensor-unit
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
@@ -497,8 +510,8 @@ platformRobotTypes:
             teknoir.org/gpu: jetson
           role: vision
 # Robots every install gets (templates/platform-robots.yaml), same shape; spec.type names a RobotType.
-# The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24; mobile-01,
-# vision-station-01 and vision-station-02 get their vision apps and cameras from a delegated use-case fleet).
+# The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24). All four get their
+# cameras, and the three vision robots their vision apps, from a delegated use-case fleet.
 # teknoir.org/hw-class (CI v4 P8.5): the hardware class of the Robot's device. device-controller copies Robot labels
 # onto the Device. No fleet selects on it: what the hardware is comes from the RobotType (types/hw-<class>, the same
 # class). Classes: jetson-orin, nvidia-rtx, raspberry-pi.
@@ -535,6 +548,7 @@ platformRobots:
   - name: sensor-unit-01
     namespace: teknoir-demo
     userLabels:
+      - fleet.teknoir.org/use-case
       - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: raspberry-pi
