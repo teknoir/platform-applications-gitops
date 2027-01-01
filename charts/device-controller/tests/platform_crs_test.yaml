@@ -15,11 +15,11 @@ set:
     stable: a111111111111111111111111111111111111111
     early: b222222222222222222222222222222222222222
 tests:
-  - it: keeps the seven default DAS documents, including use-humanoid, use-kitti, use-surveillance and use-lab-arm and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision, ring-early, gpu-nvidia and gpu-jetson
+  - it: keeps the eight default DAS documents, including use-humanoid, use-kitti, use-surveillance, use-lab-arm and use-camera-comparison and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision, ring-early, gpu-nvidia and gpu-jetson
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 7}
+      - hasDocuments: {count: 8}
       - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|ring-early|gpu-nvidia|gpu-jetson)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
@@ -219,7 +219,7 @@ tests:
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: renders use-surveillance at priority 200 with apps/vision before fleets/surveillance and Jetson vision capabilities
+  - it: renders use-surveillance at priority 200 with apps/vision before fleets/surveillance and the vision capability
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: use-surveillance}
@@ -231,7 +231,6 @@ tests:
           value:
             matchLabels:
               fleet.teknoir.org/use-case: surveillance
-              capability.teknoir.org/jetson-orin: "true"
               capability.teknoir.org/vision: "true"
       - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Surveillance patrol"}
       - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The patrol video as a camera, with detection, recording and alerts. No loitering alerts, because the camera moves."}
@@ -247,7 +246,7 @@ tests:
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: renders use-lab-arm at priority 200 with apps/vision before fleets/lab-arm and Jetson vision capabilities
+  - it: renders use-lab-arm at priority 200 with apps/vision before fleets/lab-arm and the vision capability
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: use-lab-arm}
@@ -259,7 +258,6 @@ tests:
           value:
             matchLabels:
               fleet.teknoir.org/use-case: lab-arm
-              capability.teknoir.org/jetson-orin: "true"
               capability.teknoir.org/vision: "true"
       - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Lab robot arm"}
       - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The arm video as a camera, with detection, recording and alerts."}
@@ -272,6 +270,32 @@ tests:
               channels: {early: b222222222222222222222222222222222222222}
             - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
               path: fleets/lab-arm
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+
+  - it: renders use-camera-comparison at priority 200 with apps/camera-relay before fleets/camera-comparison and no capability
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: use-camera-comparison}
+    asserts:
+      - equal: {path: metadata.namespace, value: teknoir-demo}
+      - equal: {path: spec.priority, value: 200}
+      - equal:
+          path: spec.selector
+          value:
+            matchLabels:
+              fleet.teknoir.org/use-case: camera-comparison
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Camera comparison"}
+      - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The two lab cameras as live video, side by side."}
+      - equal:
+          path: spec.applications
+          value:
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: apps/camera-relay
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/camera-comparison
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
@@ -362,7 +386,7 @@ tests:
       - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
 
-  - it: renders sensor-unit-01's camera overlay from the demoGitops pair and delegates release.teknoir.org/channel
+  - it: renders sensor-unit-01's robot folder from the demoGitops pair and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: sensor-unit-01}
@@ -370,7 +394,8 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/sensor-unit-01}
       - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
-      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
+      - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case,release.teknoir.org/channel"}
 
   - it: renders vision-station-02's overlays from the demoGitops pair and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
     templates:

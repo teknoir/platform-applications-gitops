@@ -42,6 +42,9 @@ CAMERA_USE_CASE_FOLDERS = frozenset({
     "fleets/surveillance",
     "fleets/lab-arm",
 })
+# Live video only: the relay base, never apps/vision (which would bring Triton, mediamtx and the pipeline).
+RELAY_USE_CASE_FOLDER = "fleets/camera-comparison"
+RELAY_APP = "apps/camera-relay"
 HW_FOLDER_PREFIX = "types/hw-"
 GPU_METRICS_FOLDER = "types/gpu-metrics/"
 GPU_PROMETHEUS = GPU_METRICS_FOLDER + "prometheus.yaml"
@@ -93,6 +96,12 @@ def _use_case_fleet_errors(das_list):
             errors.append(
                 f"{ns}/{name}: lists camera folder(s) {camera_folders} without 'apps/vision'; got {paths}"
             )
+
+        if RELAY_USE_CASE_FOLDER in paths:
+            if RELAY_APP not in paths:
+                errors.append(f"{ns}/{name}: lists {RELAY_USE_CASE_FOLDER!r} without {RELAY_APP!r}; got {paths}")
+            if "apps/vision" in paths:
+                errors.append(f"{ns}/{name}: lists {RELAY_USE_CASE_FOLDER!r} with 'apps/vision'; got {paths}")
     return errors
 
 
@@ -273,6 +282,7 @@ class PlatformRobotsValues(unittest.TestCase):
             CAMERA_USE_CASE_FOLDERS <= shipped_paths,
             f"expected shipped use-case fleets to cover {sorted(CAMERA_USE_CASE_FOLDERS)}, got {sorted(shipped_paths)}",
         )
+        self.assertIn(RELAY_USE_CASE_FOLDER, shipped_paths)
 
     def test_use_case_fleet_guard_rejects_bad_order_and_missing_apps_vision(self):
         bad_order = [{
@@ -297,6 +307,22 @@ class PlatformRobotsValues(unittest.TestCase):
         errs = _use_case_fleet_errors(missing_vision)
         self.assertEqual(len(errs), 1)
         self.assertIn("without 'apps/vision'", errs[0])
+
+        def relay_errors(*paths):
+            return _use_case_fleet_errors([{
+                "name": "use-relay",
+                "namespace": "teknoir-demo",
+                "selector": {"matchLabels": {USE_CASE_KEY: "camera-comparison"}},
+                "applications": [{"path": p} for p in paths],
+            }])
+
+        self.assertEqual(relay_errors("apps/camera-relay", "fleets/camera-comparison"), [])
+        errs = relay_errors("fleets/camera-comparison")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("without 'apps/camera-relay'", errs[0])
+        errs = relay_errors("apps/vision", "apps/camera-relay", "fleets/camera-comparison")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("with 'apps/vision'", errs[0])
 
         ok = [
             {
