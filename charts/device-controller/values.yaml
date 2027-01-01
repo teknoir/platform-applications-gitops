@@ -495,10 +495,12 @@ platformRobotTypes:
   - name: vision-station-jetson
     namespace: teknoir-demo
     spec:
-      # The vision capability every vision robot runs (teknoir-demo-gitops types/vision): nvr, triton, the
-      # Observatory pipeline and mediamtx, arch-neutral; gpu-jetson adds the Jetson images and limits.
+      # What the hardware is (teknoir-demo-gitops): the GPU metrics (types/gpu-metrics/prometheus.yaml) and the
+      # exporter, images and limits of a Jetson (types/hw-jetson-orin). The vision apps come from a use case.
       applications:
-        - path: types/vision
+        - path: types/gpu-metrics/prometheus.yaml
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        - path: types/hw-jetson-orin
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       capabilities:
         - vision
