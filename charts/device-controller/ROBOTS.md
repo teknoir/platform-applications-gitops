@@ -34,15 +34,11 @@ The class of a robot is the label `teknoir.org/hw-class` on its Robot in `charts
 (`platformRobots`); the values are `jetson-orin`, `nvidia-rtx` and `raspberry-pi`. `device-controller` copies
 the Robot's labels onto its Device.
 
-What the hardware is comes from the RobotType: it lists `types/gpu-metrics/prometheus.yaml` and
+No fleet selects on that label. What the hardware is comes from the RobotType: it lists `types/gpu-metrics/prometheus.yaml` and
 `types/hw-<class>`, ahead of its own folder: `vision-station-jetson` and `mobile-robot` list
 `types/hw-jetson-orin`, `vision-station` lists `types/hw-nvidia-rtx` (then `types/ros-demo`). The folder holds
 the GPU exporter and values-only overlays on the vision charts (`nvr`, `triton`, `observatory-pipeline`) with
 the image builds for the architecture and the limits for the board.
-
-The class fleet `gpu-jetson` still selects `teknoir.org/hw-class: jetson-orin` and sends equal values from the
-higher layer (`fleets/gpu-metrics/prometheus.yaml` and `fleets/gpu-jetson`) until it is removed. There is no
-class fleet for `nvidia-rtx`.
 
 The vision charts (`mediamtx`, `nvr`, `observatory-pipeline`, `triton`) are installed by the use-case
 fleets (`apps/vision`; no RobotType lists `types/vision` any more). Hardware- and
@@ -74,7 +70,7 @@ cameras, videos, streams and (where applicable) ROS nodes.
   `vision-station-01`, `types/ros-demo` keeps `ros-tools` and the discovery server; GPU metrics, dev tools
   and mocks stay).
 
-Assignment fleets follow two fixed priority bands (above class fleets at priority 0):
+Assignment fleets follow two fixed priority bands (above the fleets without a priority):
 
 - **Use-case band (`priority: 200`)**: every DeviceApplicationSet whose selector references `fleet.teknoir.org/use-case`.
 - **Station band (`priority: 300`)**: every DeviceApplicationSet whose selector references `fleet.teknoir.org/station`.
