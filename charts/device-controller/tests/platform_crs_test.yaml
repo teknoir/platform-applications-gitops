@@ -15,12 +15,12 @@ set:
     stable: a111111111111111111111111111111111111111
     early: b222222222222222222222222222222222222222
 tests:
-  - it: keeps the nine default DAS documents, including use-humanoid, use-kitti, use-surveillance and use-lab-arm and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision and ring-early
+  - it: keeps the eight default DAS documents, including use-humanoid, use-kitti, use-surveillance and use-lab-arm and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision, ring-early and gpu-nvidia
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 9}
-      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|ring-early)$'}
+      - hasDocuments: {count: 8}
+      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|ring-early|gpu-nvidia)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
           value: Prune=false,Delete=false
@@ -432,21 +432,6 @@ tests:
       - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
       - equal: {path: 'spec.applications[1].path', value: fleets/gpu-jetson}
-      - equal: {path: 'spec.applications[1].revision', value: a111111111111111111111111111111111111111}
-      - equal: {path: 'spec.applications[1].channels', value: {early: b222222222222222222222222222222222222222}}
-
-  - it: renders gpu-nvidia as the nvidia-rtx class DAS from the demoGitops pair
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector: {path: metadata.name, value: gpu-nvidia}
-    asserts:
-      - equal: {path: spec.selector.matchLabels, value: {teknoir.org/hw-class: nvidia-rtx}}
-      - notExists: {path: 'metadata.labels["teknoir.org/fleet"]'}
-      - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
-      - equal: {path: 'spec.applications[0].path', value: fleets/gpu-metrics/prometheus.yaml}
-      - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
-      - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
-      - equal: {path: 'spec.applications[1].path', value: fleets/gpu-nvidia}
       - equal: {path: 'spec.applications[1].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[1].channels', value: {early: b222222222222222222222222222222222222222}}
 

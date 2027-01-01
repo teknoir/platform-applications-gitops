@@ -279,20 +279,10 @@ demoGitops:
 # Every teknoir-demo-gitops entry takes its commit from demoGitops above (except the two mocks),
 # so a push to that repo does not change staging by itself; move demoGitops with a PR to main.
 platformDeviceApplicationSets:
-  # The class DAS of the hardware classes nvidia-rtx and jetson-orin: GPU metrics on the platform, the on-device
-  # Prometheus, the GPU exporter and gpu-metrics-app (publishes to MQTT). They select on the Robot label
-  # teknoir.org/hw-class (copied onto the Device) and take their commit from demoGitops. An inline app of the
-  # same name on a device (prometheus, nvidia-exporter) takes precedence over these.
-  - name: gpu-nvidia
-    namespace: teknoir-demo
-    selector:
-      matchLabels:
-        teknoir.org/hw-class: nvidia-rtx
-    applications:
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
-      # The whole class folder: the GPU exporter plus the x86 NVR and Triton images and limits (overlays on
-      # apps/vision).
-      - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-nvidia}
+  # The class DAS of the hardware class jetson-orin: GPU metrics on the platform, the on-device
+  # Prometheus, the GPU exporter and gpu-metrics-app (publishes to MQTT). It selects on the Robot label
+  # teknoir.org/hw-class (copied onto the Device) and takes its commit from demoGitops. An inline app of the
+  # same name on a device (prometheus, nvidia-exporter) takes precedence over it.
   - name: gpu-jetson
     namespace: teknoir-demo
     selector:
@@ -526,7 +516,7 @@ platformRobotTypes:
 # The four Robots of the Karlstad lab (vision-station-02 on orin-agx-64gb-se since 2026-11-24; mobile-01,
 # vision-station-01 and vision-station-02 get their vision apps and cameras from a delegated use-case fleet).
 # teknoir.org/hw-class (CI v4 P8.5): the hardware class of the Robot's device. device-controller copies Robot labels
-# onto the Device, and the class DAS (gpu-jetson, gpu-nvidia) select on it. Classes: jetson-orin, nvidia-rtx, raspberry-pi.
+# onto the Device, and the class DAS gpu-jetson selects on it. Classes: jetson-orin, nvidia-rtx, raspberry-pi.
 # userLabels: label keys people may change on this Robot through the fleet API (teknoir.org/user-labels); never also in labels.
 platformRobots:
   - name: mobile-01
