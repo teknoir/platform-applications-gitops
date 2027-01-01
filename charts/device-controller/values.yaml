@@ -267,7 +267,7 @@ ztna:
 demoGitops:
   repo_url: https://github.com/teknoir/teknoir-demo-gitops
   stable: b6649cefed8235f720a8e25ed5cd4d5161562dcd
-  early: b6649cefed8235f720a8e25ed5cd4d5161562dcd
+  early: a0aedb6bdcebb689d2d1ff2e5b89d146dde09f58
 
 # DeviceApplicationSets every install gets (templates/platform-device-application-sets.yaml).
 # An entry may also set optional labels and annotations maps and an integer priority; they
