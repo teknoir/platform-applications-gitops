@@ -42,12 +42,12 @@ Each hardware-class DeviceApplicationSet sends two applications from `demoGitops
   the image builds for the architecture and the limits for the board.
 
 A RobotType says the same about its hardware: it lists `types/gpu-metrics/prometheus.yaml` and
-`types/hw-<class>`, ahead of its own folder. `vision-station-jetson` and `mobile-robot` do
-(`types/hw-jetson-orin`). The class fleets stay until every GPU type does; their values are equal, and the
-fleet is the higher layer.
+`types/hw-<class>`, ahead of its own folder: `vision-station-jetson` and `mobile-robot` list
+`types/hw-jetson-orin`, `vision-station` lists `types/hw-nvidia-rtx` (then `types/ros-demo`). The class fleets
+`gpu-jetson` and `gpu-nvidia` still send equal values from the higher layer until they are removed.
 
 The vision charts (`mediamtx`, `nvr`, `observatory-pipeline`, `triton`) are installed by the use-case
-fleets (`apps/vision`, with `types/vision` reduced to marked stubs during the cut-over). Hardware- and
+fleets (`apps/vision`; no RobotType lists `types/vision` any more). Hardware- and
 robot-specific overlays carry `teknoir.org/only-with-app: "true"`, so they apply only while a layer installs
 the base chart.
 

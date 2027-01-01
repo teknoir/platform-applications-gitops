@@ -291,7 +291,7 @@ platformDeviceApplicationSets:
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
       # The whole class folder: the GPU exporter plus the x86 NVR and Triton images and limits (overlays on
-      # types/vision).
+      # apps/vision).
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-nvidia}
   - name: gpu-jetson
     namespace: teknoir-demo
@@ -301,7 +301,7 @@ platformDeviceApplicationSets:
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-metrics/prometheus.yaml}
       # The whole class folder: the GPU exporter plus the Jetson NVR, Triton and pipeline images and limits
-      # (overlays on types/vision).
+      # (overlays on apps/vision).
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/gpu-jetson}
   # The development ring: devstudio and a pinned Jupyter on the robots people develop on (label ring=dev), on the
   # robot's k3s server. No node_role: the charts select node-role.kubernetes.io/control-plane, which every robot's
@@ -470,11 +470,14 @@ platformRobotTypes:
   - name: vision-station
     namespace: teknoir-demo
     spec:
-      # The vision capability (types/vision), then the shared ROS demo base (types/ros-demo: ros 0.1.0 with discovery
-      # server, tools pod, identity env, plus the shared NVR camera pipeline template). gpu-nvidia adds x86 images/limits;
-      # a use-case fleet adds the workload's ROS nodes and cameras.
+      # What the hardware is (types/gpu-metrics/prometheus.yaml and types/hw-nvidia-rtx: GPU metrics, and the RTX
+      # exporter, images and limits), then the shared ROS demo base (types/ros-demo: ros 0.1.0 with discovery server,
+      # tools pod, identity env, plus the shared NVR camera pipeline template). A use-case fleet adds the vision apps,
+      # the workload's ROS nodes and cameras.
       applications:
-        - path: types/vision
+        - path: types/gpu-metrics/prometheus.yaml
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        - path: types/hw-nvidia-rtx
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
         - path: types/ros-demo
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
