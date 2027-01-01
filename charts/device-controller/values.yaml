@@ -266,8 +266,8 @@ ztna:
 # The full rollout round and checks are described in the teknoir-demo-gitops README.
 demoGitops:
   repo_url: https://github.com/teknoir/teknoir-demo-gitops
-  stable: a8d40f2a6a346e42735c640ced9abefa728230a5
-  early: a8d40f2a6a346e42735c640ced9abefa728230a5
+  stable: b6649cefed8235f720a8e25ed5cd4d5161562dcd
+  early: b6649cefed8235f720a8e25ed5cd4d5161562dcd
 
 # DeviceApplicationSets every install gets (templates/platform-device-application-sets.yaml).
 # An entry may also set optional labels and annotations maps and an integer priority; they
