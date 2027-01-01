@@ -42,6 +42,10 @@ CAMERA_USE_CASE_FOLDERS = frozenset({
     "fleets/surveillance",
     "fleets/lab-arm",
 })
+HW_FOLDER_PREFIX = "types/hw-"
+GPU_METRICS_FOLDER = "types/gpu-metrics/"
+GPU_PROMETHEUS = GPU_METRICS_FOLDER + "prometheus.yaml"
+HARDWARE_TYPES = frozenset({"vision-station-jetson"})
 
 
 def load_values():
@@ -89,6 +93,41 @@ def _use_case_fleet_errors(das_list):
             errors.append(
                 f"{ns}/{name}: lists camera folder(s) {camera_folders} without 'apps/vision'; got {paths}"
             )
+    return errors
+
+
+def _type_paths(robot_type):
+    apps = (robot_type.get("spec") or {}).get("applications") or []
+    return [str(app.get("path") or "").strip("/") for app in apps]
+
+
+def _hardware_folder_errors(robot_types, robots):
+    """Validate the types/hw-* folder of each RobotType that lists one."""
+    errors = []
+    for rt in robot_types:
+        ns = rt.get("namespace", "")
+        name = rt.get("name", "?")
+        paths = _type_paths(rt)
+        hw = [p for p in paths if p.startswith(HW_FOLDER_PREFIX)]
+        if not hw:
+            continue
+        if len(hw) != 1:
+            errors.append(f"{ns}/{name}: lists more than one hardware folder: {hw}")
+            continue
+        hw_class = hw[0][len(HW_FOLDER_PREFIX):]
+        if hw_class not in ((rt.get("spec") or {}).get("capabilities") or []):
+            errors.append(f"{ns}/{name}: lists {hw[0]!r} without the capability {hw_class!r}")
+        for robot in robots:
+            if robot.get("namespace") != ns or (robot.get("spec") or {}).get("type") != name:
+                continue
+            robot_class = (robot.get("labels") or {}).get("teknoir.org/hw-class")
+            if robot_class != hw_class:
+                errors.append(f"{ns}/{name}: lists {hw[0]!r}, but robot {robot.get('name')!r} is {robot_class!r}")
+        if GPU_PROMETHEUS not in paths:
+            errors.append(f"{ns}/{name}: lists {hw[0]!r} without {GPU_PROMETHEUS!r}")
+        earlier = [p for p in paths[:paths.index(hw[0])] if not p.startswith(GPU_METRICS_FOLDER)]
+        if earlier:
+            errors.append(f"{ns}/{name}: {hw[0]!r} must come before the type's own folder(s) {earlier}")
     return errors
 
 
@@ -274,6 +313,31 @@ class PlatformRobotsValues(unittest.TestCase):
             },
         ]
         self.assertEqual(_use_case_fleet_errors(ok), [])
+
+    def test_robot_types_with_a_hardware_folder_match_their_hardware(self):
+        self.assertEqual(_hardware_folder_errors(self.robot_types, self.robots), [])
+        listing = {
+            rt["name"] for rt in self.robot_types if any(p.startswith(HW_FOLDER_PREFIX) for p in _type_paths(rt))
+        }
+        self.assertEqual(listing, HARDWARE_TYPES)
+
+    def test_hardware_folder_guard_rejects_wrong_class_missing_prometheus_and_bad_order(self):
+        def errors(paths, capabilities=("jetson-orin",), robot_class="jetson-orin"):
+            rt = {
+                "name": "t",
+                "namespace": "ns",
+                "spec": {"capabilities": list(capabilities), "applications": [{"path": p} for p in paths]},
+            }
+            robot = {"name": "r", "namespace": "ns", "labels": {"teknoir.org/hw-class": robot_class}, "spec": {"type": "t"}}
+            return _hardware_folder_errors([rt], [robot])
+
+        good = [GPU_PROMETHEUS, "types/hw-jetson-orin", "types/own"]
+        self.assertEqual(errors(good), [])
+        self.assertIn("without the capability", errors(good, capabilities=())[0])
+        self.assertIn("but robot 'r'", errors(good, robot_class="nvidia-rtx")[0])
+        self.assertIn("more than one", errors(good + ["types/hw-nvidia-rtx"])[0])
+        self.assertIn("without 'types/gpu-metrics/prometheus.yaml'", errors(good[1:])[0])
+        self.assertIn("must come before", errors([GPU_PROMETHEUS, "types/own", "types/hw-jetson-orin"])[0])
 
     def _render_platform_crs(self, extra_sets=()):
         cmd = ["helm", "template", "device-controller", CHART_DIR]

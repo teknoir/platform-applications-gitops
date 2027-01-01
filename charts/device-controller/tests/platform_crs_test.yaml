@@ -126,7 +126,7 @@ tests:
       - equal: {path: 'spec.nodes[0].labels', value: {teknoir.org/gpu: jetson}}
       - equal: {path: 'spec.nodes[0].k3s', value: server}
 
-  - it: gives vision-station-jetson the vision capability from the demoGitops pair
+  - it: gives vision-station-jetson the GPU metrics and Jetson folders from the demoGitops pair
     templates:
       - templates/platform-robot-types.yaml
     documentSelector: {path: metadata.name, value: vision-station-jetson}
@@ -134,7 +134,11 @@ tests:
       - equal:
           path: spec.applications
           value:
-            - path: types/vision
+            - path: types/gpu-metrics/prometheus.yaml
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - path: types/hw-jetson-orin
               repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
