@@ -333,7 +333,6 @@ platformDeviceApplicationSets:
     selector:
       matchLabels:
         fleet.teknoir.org/use-case: surveillance
-        capability.teknoir.org/jetson-orin: "true"
         capability.teknoir.org/vision: "true"
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}
@@ -347,7 +346,6 @@ platformDeviceApplicationSets:
     selector:
       matchLabels:
         fleet.teknoir.org/use-case: lab-arm
-        capability.teknoir.org/jetson-orin: "true"
         capability.teknoir.org/vision: "true"
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/vision}

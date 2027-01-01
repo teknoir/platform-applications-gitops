@@ -219,7 +219,7 @@ tests:
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: renders use-surveillance at priority 200 with apps/vision before fleets/surveillance and Jetson vision capabilities
+  - it: renders use-surveillance at priority 200 with apps/vision before fleets/surveillance and the vision capability
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: use-surveillance}
@@ -231,7 +231,6 @@ tests:
           value:
             matchLabels:
               fleet.teknoir.org/use-case: surveillance
-              capability.teknoir.org/jetson-orin: "true"
               capability.teknoir.org/vision: "true"
       - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Surveillance patrol"}
       - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The patrol video as a camera, with detection, recording and alerts. No loitering alerts, because the camera moves."}
@@ -247,7 +246,7 @@ tests:
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: renders use-lab-arm at priority 200 with apps/vision before fleets/lab-arm and Jetson vision capabilities
+  - it: renders use-lab-arm at priority 200 with apps/vision before fleets/lab-arm and the vision capability
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: use-lab-arm}
@@ -259,7 +258,6 @@ tests:
           value:
             matchLabels:
               fleet.teknoir.org/use-case: lab-arm
-              capability.teknoir.org/jetson-orin: "true"
               capability.teknoir.org/vision: "true"
       - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Lab robot arm"}
       - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The arm video as a camera, with detection, recording and alerts."}
