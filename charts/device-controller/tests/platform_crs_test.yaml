@@ -317,18 +317,26 @@ tests:
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: gives mobile-robot types/vision, then types/mobile-robot, from the demoGitops pair
+  - it: gives mobile-robot the GPU metrics and Jetson folders, then types/mobile-robot, from the demoGitops pair
     templates:
       - templates/platform-robot-types.yaml
     documentSelector: {path: metadata.name, value: mobile-robot}
     asserts:
-      - lengthEqual: {path: spec.applications, count: 2}
-      - equal: {path: 'spec.applications[0].path', value: types/vision}
-      - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
-      - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
-      - equal: {path: 'spec.applications[1].path', value: types/mobile-robot}
-      - equal: {path: 'spec.applications[1].revision', value: a111111111111111111111111111111111111111}
-      - equal: {path: 'spec.applications[1].channels', value: {early: b222222222222222222222222222222222222222}}
+      - equal:
+          path: spec.applications
+          value:
+            - path: types/gpu-metrics/prometheus.yaml
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - path: types/hw-jetson-orin
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - path: types/mobile-robot
+              repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
 
   - it: ships the four Robots, each bound to its device, without setting the release channel or use-case label
     templates:
