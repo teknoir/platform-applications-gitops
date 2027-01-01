@@ -32,19 +32,17 @@ Undoing a promote is an ordinary round with `early` set to the old commit; never
 
 The class of a robot is the label `teknoir.org/hw-class` on its Robot in `charts/device-controller/values.yaml`
 (`platformRobots`); the values are `jetson-orin`, `nvidia-rtx` and `raspberry-pi`. `device-controller` copies
-the Robot's labels onto its Device, and the hardware-class DeviceApplicationSets (`gpu-jetson`, `gpu-nvidia`)
-select on that label (`teknoir.org/hw-class: <class>`).
+the Robot's labels onto its Device.
 
-Each hardware-class DeviceApplicationSet sends two applications from `demoGitops`:
-- the shared Prometheus file `fleets/gpu-metrics/prometheus.yaml`;
-- the folder of its class (`fleets/gpu-jetson` or `fleets/gpu-nvidia`), holding what the hardware dictates:
-  the GPU exporter and values-only overlays on the vision charts (`nvr`, `triton`, `observatory-pipeline`) with
-  the image builds for the architecture and the limits for the board.
-
-A RobotType says the same about its hardware: it lists `types/gpu-metrics/prometheus.yaml` and
+What the hardware is comes from the RobotType: it lists `types/gpu-metrics/prometheus.yaml` and
 `types/hw-<class>`, ahead of its own folder: `vision-station-jetson` and `mobile-robot` list
-`types/hw-jetson-orin`, `vision-station` lists `types/hw-nvidia-rtx` (then `types/ros-demo`). The class fleets
-`gpu-jetson` and `gpu-nvidia` still send equal values from the higher layer until they are removed.
+`types/hw-jetson-orin`, `vision-station` lists `types/hw-nvidia-rtx` (then `types/ros-demo`). The folder holds
+the GPU exporter and values-only overlays on the vision charts (`nvr`, `triton`, `observatory-pipeline`) with
+the image builds for the architecture and the limits for the board.
+
+The class fleet `gpu-jetson` still selects `teknoir.org/hw-class: jetson-orin` and sends equal values from the
+higher layer (`fleets/gpu-metrics/prometheus.yaml` and `fleets/gpu-jetson`) until it is removed. There is no
+class fleet for `nvidia-rtx`.
 
 The vision charts (`mediamtx`, `nvr`, `observatory-pipeline`, `triton`) are installed by the use-case
 fleets (`apps/vision`; no RobotType lists `types/vision` any more). Hardware- and
