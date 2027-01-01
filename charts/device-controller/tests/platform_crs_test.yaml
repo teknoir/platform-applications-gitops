@@ -15,11 +15,11 @@ set:
     stable: a111111111111111111111111111111111111111
     early: b222222222222222222222222222222222222222
 tests:
-  - it: keeps the seven default DAS documents, including use-humanoid and use-kitti and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision and ring-early
+  - it: keeps the nine default DAS documents, including use-humanoid, use-kitti, use-surveillance and use-lab-arm and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision and ring-early
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 7}
+      - hasDocuments: {count: 9}
       - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|ring-early)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
@@ -156,7 +156,7 @@ tests:
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: renders use-humanoid at priority 200 for fleet.teknoir.org/use-case=humanoid with RTX and ROS capabilities
+  - it: renders use-humanoid at priority 200 with apps/vision before fleets/demo-humanoid and RTX and ROS capabilities
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: use-humanoid}
@@ -176,11 +176,15 @@ tests:
           path: spec.applications
           value:
             - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: apps/vision
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
               path: fleets/demo-humanoid
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
-  - it: renders use-kitti at priority 200 for fleet.teknoir.org/use-case=kitti with ROS capability
+  - it: renders use-kitti at priority 200 with apps/vision before fleets/demo-kitti and ROS capability
     templates:
       - templates/platform-device-application-sets.yaml
     documentSelector: {path: metadata.name, value: use-kitti}
@@ -199,7 +203,67 @@ tests:
           path: spec.applications
           value:
             - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: apps/vision
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
               path: fleets/demo-kitti
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+
+  - it: renders use-surveillance at priority 200 with apps/vision before fleets/surveillance and Jetson vision capabilities
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: use-surveillance}
+    asserts:
+      - equal: {path: metadata.namespace, value: teknoir-demo}
+      - equal: {path: spec.priority, value: 200}
+      - equal:
+          path: spec.selector
+          value:
+            matchLabels:
+              fleet.teknoir.org/use-case: surveillance
+              capability.teknoir.org/jetson-orin: "true"
+              capability.teknoir.org/vision: "true"
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Surveillance patrol"}
+      - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The patrol video as a camera, with detection, recording and alerts. No loitering alerts, because the camera moves."}
+      - equal:
+          path: spec.applications
+          value:
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: apps/vision
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/surveillance
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+
+  - it: renders use-lab-arm at priority 200 with apps/vision before fleets/lab-arm and Jetson vision capabilities
+    templates:
+      - templates/platform-device-application-sets.yaml
+    documentSelector: {path: metadata.name, value: use-lab-arm}
+    asserts:
+      - equal: {path: metadata.namespace, value: teknoir-demo}
+      - equal: {path: spec.priority, value: 200}
+      - equal:
+          path: spec.selector
+          value:
+            matchLabels:
+              fleet.teknoir.org/use-case: lab-arm
+              capability.teknoir.org/jetson-orin: "true"
+              capability.teknoir.org/vision: "true"
+      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: "Lab robot arm"}
+      - equal: {path: 'metadata.annotations["teknoir.org/description"]', value: "The arm video as a camera, with detection, recording and alerts."}
+      - equal:
+          path: spec.applications
+          value:
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: apps/vision
+              revision: a111111111111111111111111111111111111111
+              channels: {early: b222222222222222222222222222222222222222}
+            - repo_url: "https://github.com/teknoir/teknoir-demo-gitops"
+              path: fleets/lab-arm
               revision: a111111111111111111111111111111111111111
               channels: {early: b222222222222222222222222222222222222222}
 
@@ -262,7 +326,7 @@ tests:
       - equal: {path: 'spec.applications[1].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[1].channels', value: {early: b222222222222222222222222222222222222222}}
 
-  - it: ships the four Robots, each bound to its device, without setting the release channel label
+  - it: ships the four Robots, each bound to its device, without setting the release channel or use-case label
     templates:
       - templates/platform-robots.yaml
     asserts:
@@ -271,6 +335,7 @@ tests:
       - equal: {path: 'metadata.labels.site', value: karlstad}
       - matchRegex: {path: 'spec.device', pattern: '^(orin-agx-32gb-se|rpi4-white-se|rtx2000-ada-128gb-se|orin-agx-64gb-se)$'}
       - notExists: {path: 'metadata.labels["release.teknoir.org/channel"]'}
+      - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
 
   - it: renders vision-station-01's slim robot folder from the demoGitops pair
     templates:
@@ -291,7 +356,7 @@ tests:
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
       - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
 
-  - it: runs the lab-robot NVR on vision-station-02 from the demoGitops pair and delegates release.teknoir.org/channel
+  - it: renders vision-station-02's overlays from the demoGitops pair and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: vision-station-02}
@@ -300,9 +365,11 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/vision-station-02}
       - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
-      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
+      - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
+      - notExists: {path: 'metadata.labels["release.teknoir.org/channel"]'}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case,release.teknoir.org/channel"}
 
-  - it: renders mobile-01's overlays from the demoGitops pair and delegates release.teknoir.org/channel
+  - it: renders mobile-01's overlays from the demoGitops pair and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: mobile-01}
@@ -311,7 +378,9 @@ tests:
       - equal: {path: 'spec.applications[0].path', value: robots/mobile-01}
       - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
-      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "release.teknoir.org/channel"}
+      - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
+      - notExists: {path: 'metadata.labels["release.teknoir.org/channel"]'}
+      - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case,release.teknoir.org/channel"}
 
   - it: drops the mock-era labels teknoir.org/cameras and gpu from the robots (G11)
     templates:
