@@ -418,11 +418,14 @@ platformRobotTypes:
   - name: mobile-robot
     namespace: teknoir-demo
     spec:
-      # The vision capability every vision robot runs (types/vision), then what makes it mobile (types/mobile-robot:
-      # mediamtx on the io node). Order matters: the second overlays the first. Devstudio and Jupyter come from the
-      # development ring (ring-dev), not the type.
+      # What the hardware is (types/gpu-metrics/prometheus.yaml and types/hw-jetson-orin: GPU metrics, and the
+      # Jetson exporter, images and limits), then what makes it mobile (types/mobile-robot: mediamtx on the io node).
+      # Order matters: a later folder overlays an earlier one. The vision apps come from a use case, Devstudio and
+      # Jupyter from the development ring (ring-dev).
       applications:
-        - path: types/vision
+        - path: types/gpu-metrics/prometheus.yaml
+          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+        - path: types/hw-jetson-orin
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
         - path: types/mobile-robot
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
