@@ -14,9 +14,25 @@ import helpers as H  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-VALUES = os.path.join(ROOT, "charts", "device-controller", "values.yaml")
-CRD_GUARD = os.path.join(ROOT, "charts", "device-controller", "tests", "crd_guard_test.sh")
-CRDS_DIR = os.path.join(ROOT, "charts", "device-controller", "crds")
+CHART_DIR = os.path.join(ROOT, "charts", "device-controller")
+VALUES = os.path.join(CHART_DIR, "values.yaml")
+CRD_GUARD = os.path.join(CHART_DIR, "tests", "crd_guard_test.sh")
+CRDS_DIR = os.path.join(CHART_DIR, "crds")
+PIN_FILES = [
+    os.path.join(ROOT, "pins", "device-controller.yaml"),
+    os.path.join(ROOT, "pins", "teknoir-desktop.yaml"),
+    os.path.join(ROOT, "pins", "web-terminal.yaml"),
+    os.path.join(ROOT, "pins", "wg-tunnel.yaml"),
+]
+PLATFORM_CR_TEMPLATES = [
+    "templates/platform-device-application-sets.yaml",
+    "templates/platform-robot-types.yaml",
+    "templates/platform-robots.yaml",
+]
+EXPECTED_MOCKS = {
+    ("DeviceApplicationSet", "mock-io", "apps/mock-io"),
+    ("DeviceApplicationSet", "mock-telemetry", "apps/mock-robot-telemetry"),
+}
 CAPABILITY_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 CAPABILITY_PREFIX = "capability.teknoir.org/"
 
@@ -123,10 +139,7 @@ class PlatformRobotsValues(unittest.TestCase):
         self.assertTrue(demo_repo, "demoGitops.repo_url must be set")
         self.assertNotIn("fleets", self.values, "fleets: {} was retired in favour of demoGitops")
 
-        expected_mocks = {
-            ("DeviceApplicationSet", "mock-io", "apps/mock-io"),
-            ("DeviceApplicationSet", "mock-telemetry", "apps/mock-robot-telemetry"),
-        }
+        expected_mocks = EXPECTED_MOCKS
         found_mocks = set()
         found_from_pair = 0
 
@@ -153,6 +166,86 @@ class PlatformRobotsValues(unittest.TestCase):
 
         self.assertEqual(found_mocks, expected_mocks, "expected both mock-io and mock-telemetry to keep their own revision")
         self.assertGreater(found_from_pair, 0, "expected demo-repo entries using demoGitops")
+
+    def _render_platform_crs(self, extra_sets=()):
+        cmd = ["helm", "template", "device-controller", CHART_DIR]
+        for pf in PIN_FILES:
+            cmd.extend(["-f", pf])
+        for tmpl in PLATFORM_CR_TEMPLATES:
+            cmd.extend(["-s", tmpl])
+        for s in extra_sets:
+            cmd.extend(["--set", s])
+        out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+        return [d for d in yaml.safe_load_all(out) if isinstance(d, dict)]
+
+    def _assert_rendered_channels(self, docs, demo_repo, expected_stable, expected_early):
+        found_mocks = set()
+        pair_entries = 0
+        for doc in docs:
+            kind = doc.get("kind")
+            if kind not in ("DeviceApplicationSet", "RobotType", "Robot"):
+                continue
+            name = (doc.get("metadata") or {}).get("name")
+            for app in (doc.get("spec") or {}).get("applications") or []:
+                if app.get("repo_url") != demo_repo:
+                    continue
+                key = (kind, name, app.get("path"))
+                if key in EXPECTED_MOCKS:
+                    self.assertNotIn(
+                        "channels",
+                        app,
+                        f"{kind}/{name} ({app.get('path')}): mocks must never render channels",
+                    )
+                    found_mocks.add(key)
+                else:
+                    self.assertEqual(
+                        app.get("revision"),
+                        expected_stable,
+                        f"{kind}/{name} ({app.get('path')}): revision must match demoGitops.stable",
+                    )
+                    if expected_early != expected_stable:
+                        self.assertEqual(
+                            app.get("channels"),
+                            {"early": expected_early},
+                            f"{kind}/{name} ({app.get('path')}): must render channels.early when commits differ",
+                        )
+                    else:
+                        self.assertNotIn(
+                            "channels",
+                            app,
+                            f"{kind}/{name} ({app.get('path')}): must omit channels when commits are equal",
+                        )
+                    pair_entries += 1
+        self.assertEqual(found_mocks, EXPECTED_MOCKS)
+        self.assertGreater(pair_entries, 0)
+
+    def test_shipped_demo_repo_entries_render_channels_early_while_commits_differ_and_mocks_never_do(self):
+        if not shutil.which("helm"):
+            raise unittest.SkipTest("helm is not on PATH")
+        dg = self.values.get("demoGitops") or {}
+        demo_repo = dg["repo_url"]
+        stable = dg["stable"]
+        early = dg["early"]
+
+        # 1. Shipped values as-is (works both while early != stable and after promote when early == stable).
+        self._assert_rendered_channels(self._render_platform_crs(), demo_repo, stable, early)
+
+        # 2. Differing commits against the shipped entries (still exercises channels.early after promote).
+        diff_early = "0" * 40 if stable != "0" * 40 else "1" * 40
+        self._assert_rendered_channels(
+            self._render_platform_crs([f"demoGitops.early={diff_early}"]),
+            demo_repo,
+            stable,
+            diff_early,
+        )
+
+        # 3. Equal commits against the shipped entries (exercises omission of channels while early != stable).
+        self._assert_rendered_channels(
+            self._render_platform_crs([f"demoGitops.early={stable}"]),
+            demo_repo,
+            stable,
+            stable,
+        )
 
 
 class CrdGuardTest(unittest.TestCase):

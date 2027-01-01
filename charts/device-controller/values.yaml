@@ -267,7 +267,7 @@ ztna:
 demoGitops:
   repo_url: https://github.com/teknoir/teknoir-demo-gitops
   stable: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
-  early: 4b78a5b71a7c6fa5cb82f336abe7c5a1d3b98f9e
+  early: a8d40f2a6a346e42735c640ced9abefa728230a5
 
 # DeviceApplicationSets every install gets (templates/platform-device-application-sets.yaml).
 # An entry may also set optional labels and annotations maps and an integer priority; they
@@ -506,6 +506,10 @@ platformRobotTypes:
 platformRobots:
   - name: mobile-01
     namespace: teknoir-demo
+    # Delegated to people / the fleet API (teknoir.org/user-labels): lets operators switch
+    # release.teknoir.org/channel (early/stable) without a gitops PR; never set in labels below.
+    userLabels:
+      - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: jetson-orin
       site: karlstad
@@ -527,6 +531,8 @@ platformRobots:
       type: mobile-robot
   - name: sensor-unit-01
     namespace: teknoir-demo
+    userLabels:
+      - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: raspberry-pi
       site: karlstad
@@ -541,9 +547,9 @@ platformRobots:
       type: sensor-unit
   - name: vision-station-01
     namespace: teknoir-demo
-    # Delegated to people / the fleet API (teknoir.org/user-labels); never set in labels below.
     userLabels:
       - fleet.teknoir.org/use-case
+      - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: nvidia-rtx
       site: karlstad
@@ -561,6 +567,8 @@ platformRobots:
       type: vision-station
   - name: vision-station-02
     namespace: teknoir-demo
+    userLabels:
+      - release.teknoir.org/channel
     labels:
       teknoir.org/hw-class: jetson-orin
       site: karlstad
