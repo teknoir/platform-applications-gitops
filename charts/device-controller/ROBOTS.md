@@ -71,7 +71,7 @@ Jetson and RTX). The login of these two cameras stands in `teknoir-demo-gitops` 
   lists `apps/vision`.
 - **No use case, no cameras**: once a robot runs the new `teknoir-demo-gitops` version (where `types/vision`
   holds only marked stubs and camera lists live only in the use-case fleets), a robot without
-  `fleet.teknoir.org/use-case` has none of the four vision apps and no cameras (`sensor-unit-01` has no relay) — every hardware and robot
+  `fleet.teknoir.org/use-case` has none of the vision apps, no `vision-metrics` and no cameras (`sensor-unit-01` has no relay) — every hardware and robot
   overlay on those charts carries `teknoir.org/only-with-app: "true"` and is skipped cleanly (on
   `vision-station-01`, `types/ros-demo` keeps `ros-tools` and the discovery server; GPU metrics and dev tools
   stay).
