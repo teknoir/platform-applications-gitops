@@ -275,8 +275,9 @@ demoGitops:
 # emitted only when the key is present.
 # teknoir-demo: the fleets of the demo robots (teknoir-demo-gitops, layout in its README).
 # The retired demo-test (devstudio and notebook on device-group=test, now ring-dev) and mock-vision
-# (mock cameras, replaced by the NVR) were removed on 2026-12-10.
-# Every teknoir-demo-gitops entry takes its commit from demoGitops above (except the two mocks),
+# (mock cameras, replaced by the NVR) were removed on 2026-12-10, the simulated sensors and telemetry (mock-io,
+# mock-telemetry) on 2027-01-02: the robots report only what is measured.
+# Every teknoir-demo-gitops entry takes its commit from demoGitops above,
 # so a push to that repo does not change staging by itself; move demoGitops with a PR to main.
 platformDeviceApplicationSets:
   # The development ring: devstudio and a pinned Jupyter on the robots people develop on (label ring=dev), on the
@@ -363,39 +364,6 @@ platformDeviceApplicationSets:
     applications:
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: apps/camera-relay}
       - {repo_url: "https://github.com/teknoir/teknoir-demo-gitops", path: fleets/camera-comparison}
-  # The mock apps of the next-gen robot pages (teknoir-demo-gitops apps/mock-*), simulated sensors, telemetry
-  # and cameras on every Robot. Hand-applied on 2026-10-19 at branch nextgen; since CI v4 P8.1 pinned at
-  # 1ea24b5f (nextgen's head then, archive/nextgen-20261125), the same content.
-  - name: mock-io
-    namespace: teknoir-demo
-    annotations:
-      teknoir.org/description: Simulated IMU, odometry, motors, environment and e-stop on the io node (mock data, replace with ROS2 later)
-      teknoir.org/display-name: Mock sensors and control
-    selector:
-      matchExpressions:
-        - key: teknoir.org/robot-type
-          operator: In
-          values:
-            - mobile-robot
-            - sensor-unit
-    applications:
-      - node_role: io
-        path: apps/mock-io
-        repo_url: https://github.com/teknoir/teknoir-demo-gitops
-        revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
-  - name: mock-telemetry
-    namespace: teknoir-demo
-    annotations:
-      teknoir.org/description: Simulated battery, pose, speed, task and faults on every robot (mock data, replace with ROS2 later)
-      teknoir.org/display-name: Mock robot telemetry
-    selector:
-      matchExpressions:
-        - key: teknoir.org/robot
-          operator: Exists
-    applications:
-      - path: apps/mock-robot-telemetry
-        repo_url: https://github.com/teknoir/teknoir-demo-gitops
-        revision: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742
 
 # RobotTypes every install gets (templates/platform-robot-types.yaml): name, namespace, optional labels and
 # annotations, and spec (applications of demoGitops.repo_url without a revision take their commit from demoGitops).

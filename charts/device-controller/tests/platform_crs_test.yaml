@@ -15,12 +15,12 @@ set:
     stable: a111111111111111111111111111111111111111
     early: b222222222222222222222222222222222222222
 tests:
-  - it: keeps the eight default DAS documents, including use-humanoid, use-kitti, use-surveillance, use-lab-arm and use-camera-comparison and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision, ring-early, gpu-nvidia and gpu-jetson
+  - it: keeps the six default DAS documents, including use-humanoid, use-kitti, use-surveillance, use-lab-arm and use-camera-comparison and without the retired demo-humanoid, demo-kitti, demo-test, mock-vision, mock-io, mock-telemetry, ring-early, gpu-nvidia and gpu-jetson
     templates:
       - templates/platform-device-application-sets.yaml
     asserts:
-      - hasDocuments: {count: 8}
-      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|ring-early|gpu-nvidia|gpu-jetson)$'}
+      - hasDocuments: {count: 6}
+      - notMatchRegex: {path: metadata.name, pattern: '^(demo-humanoid|demo-kitti|demo-test|mock-vision|mock-io|mock-telemetry|ring-early|gpu-nvidia|gpu-jetson)$'}
       - equal:
           path: 'metadata.annotations["argocd.argoproj.io/sync-options"]'
           value: Prune=false,Delete=false
@@ -427,20 +427,6 @@ tests:
     asserts:
       - notExists: {path: 'metadata.labels["teknoir.org/cameras"]'}
       - notExists: {path: metadata.labels.gpu}
-
-  - it: keeps the mock DAS selector, node role and Backstage annotations
-    templates:
-      - templates/platform-device-application-sets.yaml
-    documentSelector: {path: metadata.name, value: mock-io}
-    asserts:
-      - equal: {path: 'metadata.annotations["teknoir.org/display-name"]', value: Mock sensors and control}
-      - equal: {path: 'metadata.annotations["argocd.argoproj.io/sync-options"]', value: 'Prune=false,Delete=false'}
-      - equal: {path: 'metadata.labels["teknoir.org/managed-by"]', value: gitops}
-      - equal: {path: 'spec.selector.matchExpressions[0].values', value: [mobile-robot, sensor-unit]}
-      - equal: {path: 'spec.applications[0].node_role', value: io}
-      - equal: {path: 'spec.applications[0].revision', value: 1ea24b5f3ce479f6afa092c64c2e9240bde1e742}
-      - notExists: {path: 'spec.applications[0].channels'}
-      - notExists: {path: spec.priority}
 
   - it: renders a RobotType with its spec verbatim and the fixed annotation and label
     templates:

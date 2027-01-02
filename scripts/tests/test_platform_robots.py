@@ -29,10 +29,6 @@ PLATFORM_CR_TEMPLATES = [
     "templates/platform-robot-types.yaml",
     "templates/platform-robots.yaml",
 ]
-EXPECTED_MOCKS = {
-    ("DeviceApplicationSet", "mock-io", "apps/mock-io"),
-    ("DeviceApplicationSet", "mock-telemetry", "apps/mock-robot-telemetry"),
-}
 CAPABILITY_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 CAPABILITY_PREFIX = "capability.teknoir.org/"
 USE_CASE_KEY = "fleet.teknoir.org/use-case"
@@ -229,16 +225,14 @@ class PlatformRobotsValues(unittest.TestCase):
                     f"which no single RobotType in namespace {ns!r} lists together",
                 )
 
-    def test_every_demo_repo_entry_has_no_literal_revision_except_the_two_mocks(self):
+    def test_no_demo_repo_entry_has_a_literal_revision(self):
         # Guard: a new teknoir-demo-gitops entry with its own literal revision would silently stay behind when
-        # demoGitops moves. Only the two mock DAS entries keep their own pinned revision.
+        # demoGitops moves.
         demo_gitops = self.values.get("demoGitops") or {}
         demo_repo = demo_gitops.get("repo_url")
         self.assertTrue(demo_repo, "demoGitops.repo_url must be set")
         self.assertNotIn("fleets", self.values, "fleets: {} was retired in favour of demoGitops")
 
-        expected_mocks = EXPECTED_MOCKS
-        found_mocks = set()
         found_from_pair = 0
 
         entries = (
@@ -250,19 +244,13 @@ class PlatformRobotsValues(unittest.TestCase):
             for app in apps:
                 if app.get("repo_url") != demo_repo:
                     continue
-                key = (kind, name, app.get("path"))
-                if "revision" in app:
-                    self.assertIn(
-                        key,
-                        expected_mocks,
-                        f"{kind}/{name} ({app.get('path')}) sets literal revision {app['revision']!r}; "
-                        f"omit revision so it follows demoGitops (only mock-io and mock-telemetry keep their own pin)",
-                    )
-                    found_mocks.add(key)
-                else:
-                    found_from_pair += 1
+                self.assertNotIn(
+                    "revision",
+                    app,
+                    f"{kind}/{name} ({app.get('path')}): omit revision so it follows demoGitops",
+                )
+                found_from_pair += 1
 
-        self.assertEqual(found_mocks, expected_mocks, "expected both mock-io and mock-telemetry to keep their own revision")
         self.assertGreater(found_from_pair, 0, "expected demo-repo entries using demoGitops")
 
     def test_use_case_fleets_list_apps_first_and_camera_fleets_include_apps_vision(self):
@@ -377,7 +365,6 @@ class PlatformRobotsValues(unittest.TestCase):
         return [d for d in yaml.safe_load_all(out) if isinstance(d, dict)]
 
     def _assert_rendered_channels(self, docs, demo_repo, expected_stable, expected_early):
-        found_mocks = set()
         pair_entries = 0
         for doc in docs:
             kind = doc.get("kind")
@@ -387,37 +374,27 @@ class PlatformRobotsValues(unittest.TestCase):
             for app in (doc.get("spec") or {}).get("applications") or []:
                 if app.get("repo_url") != demo_repo:
                     continue
-                key = (kind, name, app.get("path"))
-                if key in EXPECTED_MOCKS:
+                self.assertEqual(
+                    app.get("revision"),
+                    expected_stable,
+                    f"{kind}/{name} ({app.get('path')}): revision must match demoGitops.stable",
+                )
+                if expected_early != expected_stable:
+                    self.assertEqual(
+                        app.get("channels"),
+                        {"early": expected_early},
+                        f"{kind}/{name} ({app.get('path')}): must render channels.early when commits differ",
+                    )
+                else:
                     self.assertNotIn(
                         "channels",
                         app,
-                        f"{kind}/{name} ({app.get('path')}): mocks must never render channels",
+                        f"{kind}/{name} ({app.get('path')}): must omit channels when commits are equal",
                     )
-                    found_mocks.add(key)
-                else:
-                    self.assertEqual(
-                        app.get("revision"),
-                        expected_stable,
-                        f"{kind}/{name} ({app.get('path')}): revision must match demoGitops.stable",
-                    )
-                    if expected_early != expected_stable:
-                        self.assertEqual(
-                            app.get("channels"),
-                            {"early": expected_early},
-                            f"{kind}/{name} ({app.get('path')}): must render channels.early when commits differ",
-                        )
-                    else:
-                        self.assertNotIn(
-                            "channels",
-                            app,
-                            f"{kind}/{name} ({app.get('path')}): must omit channels when commits are equal",
-                        )
-                    pair_entries += 1
-        self.assertEqual(found_mocks, EXPECTED_MOCKS)
+                pair_entries += 1
         self.assertGreater(pair_entries, 0)
 
-    def test_shipped_demo_repo_entries_render_channels_early_while_commits_differ_and_mocks_never_do(self):
+    def test_shipped_demo_repo_entries_render_channels_early_while_commits_differ(self):
         if not shutil.which("helm"):
             raise unittest.SkipTest("helm is not on PATH")
         dg = self.values.get("demoGitops") or {}
