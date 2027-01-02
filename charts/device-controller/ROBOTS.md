@@ -8,8 +8,8 @@
 
 - Any application entry whose `repo_url` equals `demoGitops.repo_url` and that omits `revision` receives
   `revision: <stable>` and, only when `early` differs from `stable`, `channels: {early: <early>}`.
-- Entries that carry their own literal `revision` (the two mock sets `mock-io` and `mock-telemetry`, pinned at
-  `1ea24b5f…`) or point at another repository are written as-is.
+- An entry that carries its own literal `revision` (none today; a test refuses one in this repository's shipped values)
+  or points at another repository is written as-is.
 - An entry may never set `channels` directly, both commits in `demoGitops` must be 40-character lowercase hex,
   and `templates/platform-robots.yaml` refuses any `release.teknoir.org/channel` label value other than `early`
   or `stable`.
@@ -73,8 +73,8 @@ Jetson and RTX). The login of these two cameras stands in `teknoir-demo-gitops` 
   holds only marked stubs and camera lists live only in the use-case fleets), a robot without
   `fleet.teknoir.org/use-case` has none of the four vision apps and no cameras (`sensor-unit-01` has no relay) — every hardware and robot
   overlay on those charts carries `teknoir.org/only-with-app: "true"` and is skipped cleanly (on
-  `vision-station-01`, `types/ros-demo` keeps `ros-tools` and the discovery server; GPU metrics, dev tools
-  and mocks stay).
+  `vision-station-01`, `types/ros-demo` keeps `ros-tools` and the discovery server; GPU metrics and dev tools
+  stay).
 - **Selectors only widen in place**: a condition may be removed from the selector of a shipped fleet, never added
   or changed. Removing one keeps every robot that matched before; adding or changing one can take a fleet, and
   with it the apps, away from a running robot.
