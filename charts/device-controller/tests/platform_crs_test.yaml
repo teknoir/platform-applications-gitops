@@ -386,14 +386,12 @@ tests:
       - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
       - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
 
-  - it: renders sensor-unit-01's robot folder from the demoGitops pair and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
+  - it: renders sensor-unit-01 without applications of its own and delegates fleet.teknoir.org/use-case and release.teknoir.org/channel
     templates:
       - templates/platform-robots.yaml
     documentSelector: {path: metadata.name, value: sensor-unit-01}
     asserts:
-      - equal: {path: 'spec.applications[0].path', value: robots/sensor-unit-01}
-      - equal: {path: 'spec.applications[0].revision', value: a111111111111111111111111111111111111111}
-      - equal: {path: 'spec.applications[0].channels', value: {early: b222222222222222222222222222222222222222}}
+      - notExists: {path: spec.applications}
       - notExists: {path: 'metadata.labels["fleet.teknoir.org/use-case"]'}
       - equal: {path: 'metadata.annotations["teknoir.org/user-labels"]', value: "fleet.teknoir.org/use-case,release.teknoir.org/channel"}
 

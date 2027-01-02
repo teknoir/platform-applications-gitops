@@ -438,7 +438,7 @@ platformRobotTypes:
   - name: sensor-unit
     namespace: teknoir-demo
     spec:
-      # The Pi-sized values of the camera relay (teknoir-demo-gitops types/sensor-unit). The relay and its cameras
+      # The Pi-sized values of the camera relay and the board's real temperature (types/sensor-unit). The relay and its cameras
       # come from a use case (use-camera-comparison).
       applications:
         - path: types/sensor-unit
@@ -532,9 +532,8 @@ platformRobots:
       ring: dev
     spec:
       applications:
-        # Per-robot identity only (mock-robot and observatory-pipeline deviceID, overlaying the use-case
-        # fleet); vision apps and cameras come from the delegated use-case fleet. whoami left git: it is
-        # a local item on the robot (teknoir-demo-gitops local/mobile-01/whoami.yaml).
+        # Per-robot identity only (observatory-pipeline deviceID, overlaying the use-case
+        # fleet); vision apps and cameras come from the delegated use-case fleet.
         - path: robots/mobile-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       device: orin-agx-32gb-se
@@ -554,9 +553,7 @@ platformRobots:
       teknoir.org/hw-class: raspberry-pi
       site: karlstad
     spec:
-      applications:
-        - path: robots/sensor-unit-01
-          repo_url: https://github.com/teknoir/teknoir-demo-gitops
+      # No applications of its own: everything it runs follows from its type and its use case.
       device: rpi4-white-se
       nodes:
         - nodeName: teknoir-master
@@ -573,9 +570,8 @@ platformRobots:
       ring: dev
     spec:
       applications:
-        # Per-robot overlays only (mock-robot, observatory-pipeline deviceID/DEBUG, triton
-        # NodePorts/loadModels): vision apps and cameras come from the use-* fleets, and the ROS base
-        # from types/ros-demo.
+        # Per-robot identity only (observatory-pipeline deviceID): vision apps and cameras come from the
+        # use-* fleets, and the ROS base from types/ros-demo.
         - path: robots/vision-station-01
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       device: rtx2000-ada-128gb-se
@@ -593,7 +589,7 @@ platformRobots:
       site: karlstad
     spec:
       applications:
-        # Per-robot identity only (mock-robot and observatory-pipeline deviceID, overlaying the use-case
+        # Per-robot identity only (observatory-pipeline deviceID, overlaying the use-case
         # fleet); vision apps and cameras come from the delegated use-case fleet.
         - path: robots/vision-station-02
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
