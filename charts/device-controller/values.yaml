@@ -393,7 +393,7 @@ platformRobotTypes:
       displayName: Mobile robot
       nodes:
         - description: Jetson for on-robot vision models and the NVR
-          hardware: nv-jetson-agx-orin-devkit-32Gb-l4tr35.4.1
+          hardware: nv-jetson-agx-orin-devkit-32Gb-l4tr36.5.0
           k3s: server
           labels:
             teknoir.org/gpu: jetson
