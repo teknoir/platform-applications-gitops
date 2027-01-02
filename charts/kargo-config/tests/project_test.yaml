@@ -109,7 +109,7 @@ tests:
       path: kind
       value: ProjectConfig
     # 23 = staging + staging-verified + one per group in values.yaml (a policy exists for every group, enabled or
-    # not; ci-runner, jwks-server, fleet-metrics, the three historian groups and the three observatory groups
+    # not; basemap, ci-runner, jwks-server, fleet-metrics, the three historian groups and the three observatory groups
     # included). Helm merges maps, so `pins: {}` cannot clear a default: the asserted pin policies are set off
     # explicitly.
     set:
@@ -123,7 +123,7 @@ tests:
       autoPromotion.pins.observatory-wss-mqtt: false
       autoPromotion.pins.observatory-media-service: false
     asserts:
-      - lengthEqual: {path: spec.promotionPolicies, count: 22}
+      - lengthEqual: {path: spec.promotionPolicies, count: 23}
       - contains:
           path: spec.promotionPolicies
           content: {stageSelector: {name: staging}, autoPromotionEnabled: true}
@@ -184,6 +184,16 @@ tests:
       - contains:
           path: spec.promotionPolicies
           content: {stageSelector: {name: pin-device-controller}, autoPromotionEnabled: false}
+
+  - it: pins basemap automatically with the shipped values
+    template: templates/project.yaml
+    documentSelector:
+      path: kind
+      value: ProjectConfig
+    asserts:
+      - contains:
+          path: spec.promotionPolicies
+          content: {stageSelector: {name: pin-basemap}, autoPromotionEnabled: true}
 
   - it: pins jwks-server automatically with the shipped values (CI v4 P9.1 S7 P-b)
     template: templates/project.yaml

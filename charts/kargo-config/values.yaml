@@ -65,6 +65,8 @@ autoPromotion:
     wg-tunnel: true
     # backstage (first private group, Harbor since P6.2): backstage-app and backstage-api from one commit.
     backstage: true
+    # basemap: the robot page's street maps; a build is started by hand, and a pin restarts that one pod.
+    basemap: true
     # Private controllers whose main HEAD is the pinned source rebuilt (CI v4 P6.1 batch, 2026-11-25): one
     # restart each on the first pin.
     user-controller: true
@@ -169,6 +171,11 @@ groups:
     images:
       - {component: backstage-app, poll: harbor.teknoir.cloud/teknoir/backstage-app, repository: harbor.teknoir.cloud/teknoir/backstage-app, key: backstage.image, style: ref}
       - {component: backstage-api, poll: harbor.teknoir.cloud/teknoir/backstage, repository: harbor.teknoir.cloud/teknoir/backstage, key: backstageApi.image, style: ref}
+  - name: basemap
+    enabled: true
+    sameCommit: false
+    images:
+      - {component: backstage-basemap, poll: harbor.teknoir.cloud/teknoir/backstage-basemap, repository: harbor.teknoir.cloud/teknoir/backstage-basemap, key: basemap.image, style: ref}
   - name: device-controller
     enabled: true
     sameCommit: false
