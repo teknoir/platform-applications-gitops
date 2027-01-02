@@ -1,0 +1,120 @@
+{{- /*
+The street maps of the robot page, our own files from our own origin (route /basemap/ in istio-virtualservice.yaml):
+the image backstage-basemap, built from docker/basemap of teknoir/backstage. Static files, no credentials.
+No sync wave: with one, a map pod that does not get healthy would hold back every Backstage release. Until the first pod is
+ready the card says that the map could not be loaded. When the switch goes off, the route goes before the pod (PruneLast).
+*/ -}}
+{{- if (.Values.basemap).enabled }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.name }}-basemap
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+  labels:
+    app: {{ .Values.name }}-basemap
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.name }}-basemap
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}-basemap
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.name }}-basemap
+    spec:
+      serviceAccountName: {{ .Values.name }}-basemap
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.backstage.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: basemap
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          image: {{ required "basemap.image is pinned in pins/basemap.yaml (Kargo stage pin-basemap)" .Values.basemap.image }}
+          imagePullPolicy: {{ .Values.basemap.imagePullPolicy }}
+          ports:
+            - name: http-basemap
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              port: 8080
+              path: /healthz
+          lifecycle:
+            # nginx stops at once: the gateway must have let go of the pod by then.
+            preStop:
+              sleep:
+                seconds: 5
+          livenessProbe:
+            httpGet:
+              port: 8080
+              path: /healthz
+          {{- with .Values.basemap.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}-basemap
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+  labels:
+    app: {{ .Values.name }}-basemap
+spec:
+  selector:
+    app: {{ .Values.name }}-basemap
+  ports:
+    - name: http-basemap
+      appProtocol: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ .Values.name }}-basemap-auth-policy
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}-basemap
+  action: ALLOW
+  rules:
+    # From the gateway, where the person is signed in. Workloads of this namespace get in too (harbor-allow-internal in
+    # charts/harbor admits them everywhere); the maps are public data.
+    - from:
+        - source:
+            principals: [ "cluster.local/ns/{{ .Values.istio.ingressNamespace }}/sa/{{ .Values.istio.ingressServiceAccount }}" ]
+{{- end }}

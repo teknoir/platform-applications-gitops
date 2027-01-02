@@ -1,0 +1,117 @@
+suite: backstage street maps (/basemap/)
+release:
+  namespace: teknoir-system
+templates:
+  - templates/basemap.yaml
+  - templates/istio-virtualservice.yaml
+tests:
+  - it: renders nothing new and no route by default
+    asserts:
+      - hasDocuments: {count: 0}
+        template: templates/basemap.yaml
+      - lengthEqual: {path: spec.http, count: 2}
+        template: templates/istio-virtualservice.yaml
+      - notContains:
+          path: spec.http
+          content: {match: [{uri: {prefix: /basemap/}}]}
+          any: true
+        template: templates/istio-virtualservice.yaml
+
+  - it: routes /basemap/ before the catch-all
+    template: templates/istio-virtualservice.yaml
+    set:
+      basemap.enabled: true
+      basemap.image: example/basemap:1
+    asserts:
+      - lengthEqual: {path: spec.http, count: 3}
+      - equal: {path: 'spec.http[1].match[0].uri.prefix', value: /basemap/}
+      - equal:
+          path: 'spec.http[1].route[0].destination.host'
+          value: backstage-basemap.teknoir-system.svc.cluster.local
+      - notExists: {path: 'spec.http[2].match'}
+      - equal:
+          path: 'spec.http[2].route[0].destination.host'
+          value: backstage.teknoir-system.svc.cluster.local
+
+  - it: never holds back a Backstage release, and goes after its route when it is switched off
+    template: templates/basemap.yaml
+    set:
+      basemap.enabled: true
+      basemap.image: example/basemap:1
+    asserts:
+      - hasDocuments: {count: 4}
+      - notExists: {path: 'metadata.annotations["argocd.argoproj.io/sync-wave"]'}
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-options"]
+          value: PruneLast=true
+
+  - it: renders without the values, as on a branch that does not have them
+    set:
+      basemap: null
+    asserts:
+      - hasDocuments: {count: 0}
+        template: templates/basemap.yaml
+      - lengthEqual: {path: spec.http, count: 2}
+        template: templates/istio-virtualservice.yaml
+
+  - it: admits only the ingress gateway
+    template: templates/basemap.yaml
+    set:
+      basemap.enabled: true
+      basemap.image: example/basemap:1
+    documentSelector:
+      path: kind
+      value: AuthorizationPolicy
+    asserts:
+      - equal: {path: spec.selector.matchLabels.app, value: backstage-basemap}
+      - equal: {path: spec.action, value: ALLOW}
+      - equal:
+          path: spec.rules
+          value:
+            - from:
+                - source:
+                    principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway"]
+
+  - it: runs one locked-down replica without a token
+    template: templates/basemap.yaml
+    set:
+      basemap.enabled: true
+      basemap.image: example/basemap:1
+      backstage.imagePullSecrets: [{name: pull}]
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal: {path: spec.replicas, value: 1}
+      - equal: {path: spec.template.spec.automountServiceAccountToken, value: false}
+      - equal: {path: spec.template.spec.imagePullSecrets, value: [{name: pull}]}
+      - equal: {path: spec.template.spec.securityContext.seccompProfile.type, value: RuntimeDefault}
+      - equal:
+          path: 'spec.template.spec.containers[0].securityContext'
+          value:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      - equal: {path: 'spec.template.spec.containers[0].image', value: example/basemap:1}
+      - equal: {path: 'spec.template.spec.containers[0].readinessProbe.httpGet.path', value: /healthz}
+      - equal: {path: 'spec.template.spec.containers[0].livenessProbe.httpGet.path', value: /healthz}
+      - equal:
+          path: 'spec.template.spec.containers[0].resources'
+          value:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+      - contains:
+          path: 'spec.template.spec.containers[0].volumeMounts'
+          content: {name: tmp, mountPath: /tmp}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: tmp, emptyDir: {}}
+
+  - it: requires the image once it is on
+    template: templates/basemap.yaml
+    set:
+      basemap.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: basemap.image is pinned in pins/basemap.yaml (Kargo stage pin-basemap)

@@ -70,6 +70,20 @@ backstageApi:
   googleApplicationCredentials: '/app/secrets/admin-credentials.json'
   githubAppSecretPath: /app/secrets/github-app-backstage-teknoir-credentials.yaml
 
+# The street maps of the robot page under /basemap/ (templates/basemap.yaml and a route of the VirtualService).
+# Off by default: only staging serves them from an image of their own.
+basemap:
+  enabled: false
+  # pinned in pins/basemap.yaml (Kargo stage pin-basemap)
+  image: ""
+  imagePullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 # PostgreSQL database configuration
 postgres:
   replicas: 1

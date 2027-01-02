@@ -18,6 +18,16 @@ spec:
             host: {{ .Values.name }}-api.{{ .Release.Namespace }}.svc.cluster.local
             port:
               number: 80
+{{- if (.Values.basemap).enabled }}
+    - match:
+        - uri:
+            prefix: /basemap/
+      route:
+        - destination:
+            host: {{ .Values.name }}-basemap.{{ .Release.Namespace }}.svc.cluster.local
+            port:
+              number: 80
+{{- end }}
     - route:
         - destination:
             host: {{ .Values.name }}.{{ .Release.Namespace }}.svc.cluster.local

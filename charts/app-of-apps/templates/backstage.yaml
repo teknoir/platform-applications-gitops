@@ -14,10 +14,11 @@ spec:
 {{- /* Staging only: a cherry-pick onto teknoir-online (production) or teknoir-local (airgapped) renders as before. */}}
 {{- if has .Values.project (list "teknoir-cloud") }}
     helm:
-      # Pins of the image group (scripts/images.yaml); only teknoir-cloud has a pins/ directory.
+      # Pins of the image groups (scripts/images.yaml); only teknoir-cloud has a pins/ directory.
       valueFiles:
         - values.yaml
         - ../../pins/backstage.yaml
+        - ../../pins/basemap.yaml
       parameters:
         # Next-gen fleet pages (the UI cut-over a2, plans/nextgen/ui-cutover.md): same in-cluster URL the
         # device-controller uses (plugin_device_state PROMETHEUS_URL_TEMPLATE).
@@ -26,6 +27,9 @@ spec:
         # The former preview host redirects here since the UI cut-over.
         - name: config.redirectHosts[0]
           value: next.teknoir.cloud
+        # The robot page's street maps under /basemap/ (charts/backstage basemap, image pinned in pins/basemap.yaml).
+        - name: basemap.enabled
+          value: "true"
 {{- if and (kindIs "map" .Values.webPush) (kindIs "bool" .Values.webPush.enabled) .Values.webPush.enabled }}
         # Dependency-free W3C Web Push notifications (plans/webpush/design.md, staging only).
         - name: webPush.enabled

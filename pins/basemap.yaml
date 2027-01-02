@@ -1,0 +1,7 @@
+# Pins of the basemap image group (scripts/images.yaml), read by the backstage Application
+# (helm.valueFiles, charts/app-of-apps/templates/backstage.yaml). Written by the Kargo stage
+# pin-basemap and by scripts/pin-image; do not edit by hand.
+#
+# The first build: backstage main b1565d58 (#605), basemap.yml run 53308894840.
+basemap:
+  image: harbor.teknoir.cloud/teknoir/backstage-basemap:sha-b1565d58@sha256:5d1f855b722b31ec822fa3a014e27b3226c87d26e2e567d363616c3805868d38

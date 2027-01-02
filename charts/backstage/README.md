@@ -31,6 +31,15 @@ bound and the service account has no rights in teamspaces. A new Backstage call 
 first; `tests/rbac_test.yaml` fails on wildcards, impersonation, pods, Secrets without names, roles and service accounts,
 and `tests/k3d-rbac-test.sh` checks the whole matrix on a throwaway cluster.
 
+## Street maps (`basemap`, off)
+
+`basemap.enabled` (default `false`) adds `<name>-basemap` (ServiceAccount without a token, Deployment, Service,
+AuthorizationPolicy for the ingress gateway) and the route `/basemap/` to it, ahead of the app's catch-all. It
+serves the robot page's street maps as static files: `index.json`, one `.pmtiles` file per region, the fonts and the
+licences. The image `backstage-basemap` is built from `docker/basemap/` of teknoir/backstage (its `maps.conf` names the
+regions; started by hand: `gh workflow run basemap.yml --ref main`) and pinned in `pins/basemap.yaml` (Kargo group
+`basemap`). app-of-apps turns it on for `teknoir-cloud` only.
+
 ## TeknoirBot council flags (off)
 
 The council values are rendered into app-config only when `teknoirBots.enabled`, `teknoirBots.agent.enabled` and

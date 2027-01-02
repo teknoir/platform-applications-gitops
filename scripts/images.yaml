@@ -31,6 +31,8 @@
 # and the chart values of a third-party one. Kargo's pin Stages write the same files too (one pull request per pin).
 groups:
   backstage: {same_commit: true, enabled: true}
+  # The robot page's street maps (teknoir/backstage docker/basemap, built by hand with basemap.yml).
+  basemap: {same_commit: false, enabled: true}
   device-controller: {same_commit: false, enabled: true}
   profile-controller: {same_commit: false, enabled: true}
   devstudio-controller: {same_commit: false, enabled: true}
@@ -81,6 +83,16 @@ images:
     repository: harbor.teknoir.cloud/teknoir/backstage
     poll: harbor.teknoir.cloud/teknoir/backstage
     note: "the staging UI API: next-gen (nextgen) since the UI cut-over a2; was classic :robot"
+
+  - component: backstage-basemap
+    group: basemap
+    pins_file: pins/basemap.yaml
+    chart: backstage
+    key_path: basemap.image
+    style: ref
+    repository: harbor.teknoir.cloud/teknoir/backstage-basemap
+    poll: harbor.teknoir.cloud/teknoir/backstage-basemap
+    note: "the street maps under /basemap/; built from teknoir/backstage only when basemap.yml is started by hand"
 
   - component: device-controller
     group: device-controller
