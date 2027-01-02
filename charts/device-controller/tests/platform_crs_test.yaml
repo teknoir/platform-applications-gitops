@@ -872,7 +872,7 @@ tests:
     asserts:
       - equal:
           path: spec.capabilities
-          value: [sensors, io, raspberry-pi]
+          value: [io, raspberry-pi]
 
   - it: renders the exact capability list for vision-station
     templates:

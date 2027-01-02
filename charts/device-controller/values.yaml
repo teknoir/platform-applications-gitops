@@ -411,13 +411,12 @@ platformRobotTypes:
         - path: types/sensor-unit
           repo_url: https://github.com/teknoir/teknoir-demo-gitops
       capabilities:
-        - sensors
         - io
         - raspberry-pi
-      description: Single Raspberry Pi with sensors and cameras
+      description: Single Raspberry Pi that can relay network cameras and reports its chip temperature
       displayName: Sensor unit
       nodes:
-        - description: Sensors, cameras and MQTT
+        - description: Camera relay of a use case, and the chip temperature
           hardware: raspberry-pi
           k3s: server
           role: io
