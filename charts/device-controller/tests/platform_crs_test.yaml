@@ -863,7 +863,7 @@ tests:
     asserts:
       - equal:
           path: spec.capabilities
-          value: [vision, nvr, navigation, io, jetson-orin]
+          value: [vision, nvr, io, jetson-orin]
 
   - it: renders the exact capability list for sensor-unit
     templates:
