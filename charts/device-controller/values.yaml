@@ -387,10 +387,9 @@ platformRobotTypes:
       capabilities:
         - vision
         - nvr
-        - navigation
         - io
         - jetson-orin
-      description: Jetson for perception and the NVR, plus a Raspberry Pi for sensors and control
+      description: Jetson for vision models and the NVR, plus a Raspberry Pi as a second computer
       displayName: Mobile robot
       nodes:
         - description: Jetson for on-robot vision models and the NVR
@@ -399,7 +398,7 @@ platformRobotTypes:
           labels:
             teknoir.org/gpu: jetson
           role: vision
-        - description: Sensors, cameras, motor control and ROS2 I/O
+        - description: Second computer, serves the demo video of a use case (mediamtx)
           hardware: raspberry-pi
           k3s: agent
           role: io
